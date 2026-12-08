@@ -1,0 +1,25 @@
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Swift / Xcode (menubar/.gitignore covers .build, build, dist)
+.swiftpm/
+xcuserdata/
+
+# Release output (scripts/release.sh)
+/dist/
+
+# Local config and secrets
+.claude/settings.local.json
+.env
+.env.*
+*.p12
+*.cer
+*.keychain-db
