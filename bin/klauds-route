@@ -1,0 +1,50 @@
+#!/bin/bash
+# Runs Claude Code under the account mapped to the current directory.
+#
+# Launch contract (any host that can run a command, optionally with env, can use it):
+#   real binary   $1 when it is an executable named claude* (VS Code-style process wrapper),
+#                 else $KLAUDS_REAL_BIN, else the first claude on PATH that is not this router
+#   routing dir   $KLAUDS_CWD when set (hosts that don't launch in the project), else cwd
+#   log label     $KLAUDS_HOST when set, else "vscode" (wrapper style) or "cli"
+#
+# Hosts are wired up with `klauds integrate <host>` (see `klauds integrations`).
+#
+# Precedence: KLAUDS_ACCOUNT > CLAUDE_CONFIG_DIR already set (pass-through) > .klauds-account
+# marker > routes file. Nested claude processes inherit CLAUDE_CONFIG_DIR, so they stay on
+# the same account.
+set -eu
+
+SELF="$(readlink -f "$0")"
+# shellcheck source=../lib/common.sh
+. "$(dirname "$(dirname "$SELF")")/lib/common.sh"
+
+real=""
+host="${KLAUDS_HOST:-cli}"
+if [ $# -gt 0 ] && [ -x "$1" ] && [ ! -d "$1" ] && case "$(basename "$1")" in claude*) true ;; *) false ;; esac; then
+  real="$1"; shift
+  [ -n "${KLAUDS_HOST:-}" ] || host="vscode"
+fi
+if [ -z "$real" ]; then
+  real="$(ca_real_claude "$SELF")" || ca_die "claude binary not found on PATH (set KLAUDS_REAL_BIN)"
+fi
+
+ca_require_config
+if [ -n "${KLAUDS_CWD:-}" ]; then cwd="$(ca_canon "$KLAUDS_CWD")"; else cwd="$(pwd -P)"; fi
+# Launch hints apply to this launch only, not to claude processes started from the session.
+unset KLAUDS_CWD KLAUDS_HOST
+
+if [ -z "${KLAUDS_ACCOUNT:-}" ] && [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+  acct="(explicit)"; source="env CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR"
+else
+  resolved="$(ca_resolve "$cwd")" || ca_die "no account for $cwd (add a '*' route or a $CA_MARKER file)"
+  acct="${resolved%%	*}"; source="${resolved#*	}"
+  ca_apply_account "$acct"
+fi
+
+if [ -f "$CA_HOME/debug" ]; then
+  printf '%s host=%s pid=%s cwd=%s account=%s via=%s config_dir=%s\n' \
+    "$(date '+%F %T')" "$host" "$$" "$cwd" "$acct" "$source" "${CLAUDE_CONFIG_DIR:-<default>}" \
+    >> "$CA_HOME/route.log"
+fi
+
+exec "$real" "$@"

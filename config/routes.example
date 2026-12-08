@@ -1,0 +1,7 @@
+# <path prefix>          <account>
+# Longest matching prefix wins. A .klauds-account file in a folder (or any parent)
+# overrides these routes; KLAUDS_ACCOUNT=<name> overrides everything.
+# `klauds setup` fills this in; examples:
+# ~/DEV/client           client
+# ~/DEV/personal         personal
+# *                      work

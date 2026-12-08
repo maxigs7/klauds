@@ -1,0 +1,8 @@
+# <account>   <config dir>
+# Every dir gets its own login (Keychain item "Claude Code-credentials-<hash of dir>"),
+# .claude.json, org policies and settings, so accounts run at the same time.
+# ~/.claude is the shared hub (see README); "default" maps an account onto it directly.
+# `klauds setup` fills this in; examples:
+# work        ~/.klauds/work
+# client      ~/.klauds/client
+# personal    default
