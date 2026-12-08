@@ -1,0 +1,241 @@
+#!/bin/bash
+# Manage Claude Code accounts that run side by side (one CLAUDE_CONFIG_DIR per account).
+set -eu
+
+SELF="$(readlink -f "$0")"
+ROOT="$(dirname "$(dirname "$SELF")")"
+# shellcheck source=../lib/common.sh
+. "$ROOT/lib/common.sh"
+
+usage() {
+  cat <<EOF
+Usage: klauds <command> [args]
+
+  setup [--yes]              Interactive first run (re-runnable): accounts, routes,
+                             hosts, shared settings, usage tracking, sign-in
+  update [--check]           Install the latest GitHub release (release installs only)
+  version                    Installed klauds version
+  list                       Accounts, config dirs and signed-in identity
+  which [path]               Account that applies to path (default: cwd)
+  run <account> [args...]    Run claude under an account (ignores routing)
+  login <account>            Sign in an account (claude auth login)
+  logout <account>           Sign out an account
+  status <account>           claude auth status for an account
+  add <account> [dir]        Register an account (dir default: ~/.klauds/<account>)
+  move <account> <dir> [--dry-run]
+                             Relocate an account dir (from "default": copy its own
+                             parts out of ~/.claude); then log in again
+  usage [account...] [--watch [s]] [--details] [--json]
+                             Plan limits per account (session / week), time to
+                             reset and activity, as the status line recorded them
+  overview                   JSON for the menu bar app: identity, open sessions,
+                             routes, plan limits and activity per account
+  record-usage               Status line hook (stdin = its JSON): stores the
+                             session's totals and plan limits for overview
+  statusline [-- <command>]  statusLine command: record-usage, then <command> on the
+                             same input (your status line) or a short default line
+  integrations [--json]      Hosts that launch claude (shells, editors), whether each
+                             one routes through klauds-route, and what to enable
+  integrate <host>... [--remove] [--dry-run]
+                             Wire a host to klauds-route (or unwire it)
+  doctor                     Check the router and every host in use
+  pin <account> [path]       Write a $CA_MARKER marker (default: cwd)
+  init-shared [--force]      Seed settings.shared.json with what all accounts agree on
+  sync [account] [--dry-run] Share ~/.claude content + shared settings with accounts
+  share-history <account> [--dry-run]
+                             Move an account's projects/ and file-history/ into
+                             ~/.claude and symlink them (unified /resume, /rewind)
+  import-history <dir> [--dry-run]
+                             Copy projects/ and file-history/ of an old config dir
+                             (e.g. ~/.claude-work) into ~/.claude
+
+Config: $CA_ACCOUNTS_FILE, $CA_ROUTES_FILE,
+        $CA_HOME/settings.shared.json, $CA_HOME/settings.<account>.json
+Debug:  touch $CA_HOME/debug  ->  $CA_HOME/route.log
+EOF
+}
+
+real_claude() { ca_real_claude "$ROOT/bin/klauds-route" || ca_die "claude binary not found on PATH"; }
+
+identity() {
+  local f
+  f="$(ca_state_file "$1")" || { echo "?"; return; }
+  [ -f "$f" ] || { echo "(not signed in)"; return; }
+  /usr/bin/python3 -I - "$f" <<'PY' 2>/dev/null || echo "?"
+import json, sys
+a = json.load(open(sys.argv[1])).get("oauthAccount") or {}
+print(f'{a.get("emailAddress", "(not signed in)")}  [{a.get("organizationName") or "-"}]' if a else "(not signed in)")
+PY
+}
+
+need_account() {
+  [ $# -ge 1 ] && [ -n "$1" ] || ca_die "account name required"
+  ca_account_dir "$1" >/dev/null || ca_die "unknown account '$1' (see $CA_ACCOUNTS_FILE)"
+}
+
+cmd="${1:-help}"; [ $# -gt 0 ] && shift
+
+case "$cmd" in
+  list|ls)
+    ca_require_config
+    here="$(ca_resolve "$(pwd -P)" 2>/dev/null | cut -f1 || true)"
+    for a in $(ca_account_names); do
+      mark=" "; [ "$a" = "$here" ] && mark="*"
+      printf '%s %-12s %-28s %s\n' "$mark" "$a" "$(ca_account_dir "$a" | sed "s|^$HOME|~|")" "$(identity "$a")"
+    done
+    ;;
+
+  which)
+    ca_require_config
+    target="$(ca_canon "${1:-.}")"
+    if [ -z "${KLAUDS_ACCOUNT:-}" ] && [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+      echo "explicit CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR (routing bypassed in this shell)"; exit 0
+    fi
+    r="$(ca_resolve "$target")" || ca_die "no account for $target"
+    a="${r%%	*}"
+    printf '%s\t(%s)\t%s\t%s\n' "$a" "${r#*	}" "$(ca_account_dir "$a" | sed "s|^$HOME|~|")" "$(identity "$a")"
+    ;;
+
+  run)
+    ca_require_config; need_account "${1:-}"
+    acct="$1"; shift
+    ca_apply_account "$acct"
+    exec "$(real_claude)" "$@"
+    ;;
+
+  login|logout|status)
+    ca_require_config; need_account "${1:-}"
+    acct="$1"; shift
+    ca_apply_account "$acct"
+    exec "$(real_claude)" auth "$cmd" "$@"
+    ;;
+
+  add)
+    [ $# -ge 1 ] || ca_die "usage: klauds add <account> [dir]"
+    mkdir -p "$CA_HOME"; touch "$CA_ACCOUNTS_FILE"
+    ca_account_dir "$1" >/dev/null 2>&1 && ca_die "account '$1' already exists"
+    dir="${2:-~/.klauds/$1}"
+    printf '%-12s %s\n' "$1" "$dir" >> "$CA_ACCOUNTS_FILE"
+    [ "$dir" = "default" ] || mkdir -p "$(ca_expand "$dir")"
+    echo "added $1 -> $dir"
+    echo "next: klauds sync $1 && klauds login $1"
+    ;;
+
+  pin)
+    ca_require_config; need_account "${1:-}"
+    target="$(ca_canon "${2:-.}")"
+    [ -d "$target" ] || ca_die "not a directory: $target"
+    echo "$1" > "$target/$CA_MARKER"
+    echo "pinned $target -> $1"
+    if git -C "$target" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+       && ! git -C "$target" check-ignore -q "$CA_MARKER"; then
+      echo "note: $CA_MARKER is not git-ignored here; add it to your global gitignore"
+    fi
+    ;;
+
+  sync|init-shared|share-history|move|import-history)
+    ca_require_config
+    CA_HOME="$CA_HOME" CA_CLAUDE_BIN="$(real_claude)" exec /usr/bin/python3 -I "$ROOT/lib/claude_sync.py" "$cmd" "$@"
+    ;;
+
+  usage)
+    ca_require_config
+    CA_HOME="$CA_HOME" exec /usr/bin/python3 -I "$ROOT/lib/claude_usage.py" "$@"
+    ;;
+
+  integrations|integrate|doctor|setup)
+    router="$ROOT/bin/klauds-route"; on_path=0
+    if p="$(command -v klauds-route 2>/dev/null)" && [ "$(readlink -f "$p")" = "$(readlink -f "$router")" ]; then
+      router="$p"; on_path=1
+    fi
+    script="$ROOT/lib/klauds_setup.py"
+    [ "$cmd" = setup ] || { script="$ROOT/lib/klauds_integrations.py"; set -- "$cmd" "$@"; }
+    CA_HOME="$CA_HOME" CA_ROUTER="$router" CA_ROUTER_ON_PATH="$on_path" \
+      CA_CLAUDE_BIN="$(ca_real_claude "$ROOT/bin/klauds-route" || true)" KLAUDS_BIN="$SELF" \
+      exec /usr/bin/python3 -I "$script" "$@"
+    ;;
+
+  overview)
+    ca_require_config
+    CA_HOME="$CA_HOME" exec /usr/bin/python3 -I "$ROOT/lib/klauds_overview.py"
+    ;;
+
+  record-usage)
+    # Runs on every status line render: stay silent and cheap, never fail the status line.
+    command -v jq >/dev/null 2>&1 && [ -f "$CA_ACCOUNTS_FILE" ] || exit 0
+    acct=""
+    for a in $(ca_account_names); do
+      d="$(ca_account_dir "$a")"
+      if [ "$d" = "${CLAUDE_CONFIG_DIR:-default}" ]; then acct="$a"; break; fi
+    done
+    [ -n "$acct" ] || exit 0
+    input="$(cat)"
+    sid="$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)" || exit 0
+    case "$sid" in ""|*/*|.*) exit 0 ;; esac
+    out="$CA_HOME/state/usage/$acct"
+    mkdir -p "$out"
+    tmp="$out/.$sid.$$"
+    if printf '%s' "$input" | jq -c --argjson now "$(date +%s)" '{
+         session_id, updated_at: $now,
+         cwd: (.workspace.current_dir // .cwd), model: .model.display_name,
+         cost_usd: (.cost.total_cost_usd // 0),
+         lines_added: (.cost.total_lines_added // 0), lines_removed: (.cost.total_lines_removed // 0),
+         input_tokens: (.context_window.total_input_tokens // 0),
+         output_tokens: (.context_window.total_output_tokens // 0),
+         rate_limits: (.rate_limits // null)}' > "$tmp" 2>/dev/null; then
+      mv -f "$tmp" "$out/$sid.json"
+    else
+      rm -f "$tmp"
+    fi
+    ;;
+
+  statusline)
+    # statusLine command that records usage, then hands the same JSON to an existing status line
+    # (`klauds statusline -- <command>`) or prints a short default line.
+    input="$(cat)"
+    printf '%s' "$input" | "$SELF" record-usage >/dev/null 2>&1 &
+    [ "${1:-}" = "--" ] && shift
+    if [ $# -gt 0 ]; then
+      printf '%s' "$input" | "$@"
+      exit $?
+    fi
+    command -v jq >/dev/null 2>&1 || exit 0
+    printf '%s' "$input" | jq -r '[
+      ((.workspace.current_dir // .cwd // "") | split("/") | last),
+      (.model.display_name // empty),
+      (.rate_limits.five_hour.used_percentage // empty | "5h \(round)%"),
+      (.rate_limits.seven_day.used_percentage // empty | "7d \(round)%")
+    ] | map(select(. != null and . != "")) | join(" · ")' 2>/dev/null || true
+    ;;
+
+  version|-v|--version)
+    cat "$ROOT/VERSION" 2>/dev/null || echo "unknown"
+    ;;
+
+  update)
+    # Only a release install (klauds-install.sh, or the menu bar app) updates itself; a git checkout
+    # or any other copy is updated where it lives.
+    managed="${KLAUDS_INSTALL_DIR:-$HOME/Library/Application Support/Klauds/klauds}"
+    if [ "$(cd "$managed" 2>/dev/null && pwd -P)" != "$ROOT" ]; then
+      ca_die "this klauds runs from $ROOT, not from a release install: update it there (e.g. git pull)"
+    fi
+    repo="${KLAUDS_REPO:-maxigs7/klauds}"
+    current="$(cat "$ROOT/VERSION" 2>/dev/null || echo 0)"
+    newer=0
+    latest="$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | /usr/bin/python3 -I -c '
+import json, re, sys
+tag = json.load(sys.stdin)["tag_name"].lstrip("v")
+key = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
+print(tag)
+sys.exit(0 if key(tag) > key(sys.argv[1]) else 3)' "$current" 2>/dev/null)" || newer=$?
+    [ -n "$latest" ] || ca_die "could not read the latest release of $repo"
+    if [ "$newer" != 0 ]; then echo "klauds $current is up to date (latest release: $latest)"; exit 0; fi
+    echo "klauds $current -> $latest"
+    [ "${1:-}" = "--check" ] && exit 0
+    curl -fsSL "https://github.com/$repo/releases/download/v$latest/klauds-install.sh" \
+      | KLAUDS_VERSION="v$latest" KLAUDS_NO_SETUP=1 KLAUDS_INSTALL_DIR="$managed" bash
+    ;;
+
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac
