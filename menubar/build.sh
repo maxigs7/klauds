@@ -24,7 +24,7 @@ cp "$BIN" "$APP/Contents/MacOS/KlaudsBar"
 
 # The CLI the app installs into ~/Library/Application Support/Klauds/klauds; .bundle-id tells it when to update.
 KL="$APP/Contents/Resources/klauds"
-rsync -a --exclude __pycache__ --exclude .DS_Store "$ROOT/bin" "$ROOT/lib" "$ROOT/config" "$ROOT/install.sh" "$ROOT/README.md" "$ROOT/VERSION" "$KL/"
+rsync -a --exclude __pycache__ --exclude .DS_Store "$ROOT/bin" "$ROOT/lib" "$ROOT/config" "$ROOT/install.sh" "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/VERSION" "$KL/"
 (cd "$KL" && find . -type f ! -name .bundle-id -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-16) > "$KL/.bundle-id"
 
 cat > "$APP/Contents/Info.plist" <<PLIST

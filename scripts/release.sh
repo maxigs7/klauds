@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the release assets into dist/ (fixed names, so .../releases/latest/download/<name> works):
-#   klauds.tar.gz        the CLI (bin, lib, config, install.sh, README.md, VERSION) under klauds/
+#   klauds.tar.gz        the CLI (bin, lib, config, install.sh, README.md, LICENSE, VERSION) under klauds/
 #   Klauds.dmg           the menu bar app (universal; embeds the same CLI)
 #   klauds-install.sh    the curl | bash installer
 #   SHA256SUMS
@@ -31,7 +31,7 @@ mkdir -p "$DIST"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/klauds"
-rsync -a --exclude __pycache__ --exclude .DS_Store bin lib config install.sh README.md VERSION "$stage/klauds/"
+rsync -a --exclude __pycache__ --exclude .DS_Store bin lib config install.sh README.md LICENSE VERSION "$stage/klauds/"
 chmod +x "$stage/klauds/bin/"* "$stage/klauds/install.sh"
 COPYFILE_DISABLE=1 tar -czf "$DIST/klauds.tar.gz" -C "$stage" klauds
 cp scripts/klauds-install.sh "$DIST/klauds-install.sh"
