@@ -22,6 +22,12 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/klauds"
 cp "$BIN" "$APP/Contents/MacOS/KlaudsBar"
 
+# App icon, drawn from the same CloudMark geometry as the menu bar icon.
+swiftc -O -o build/make-icon icon/main.swift Sources/KlaudsBar/CloudMark.swift
+rm -rf build/AppIcon.iconset
+build/make-icon build/AppIcon.iconset
+iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" build/AppIcon.iconset
+
 # The CLI the app installs into ~/Library/Application Support/Klauds/klauds; .bundle-id tells it when to update.
 KL="$APP/Contents/Resources/klauds"
 rsync -a --exclude __pycache__ --exclude .DS_Store "$ROOT/bin" "$ROOT/lib" "$ROOT/config" "$ROOT/install.sh" "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/VERSION" "$KL/"
@@ -36,6 +42,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Klauds</string>
   <key>CFBundleDisplayName</key><string>Klauds</string>
   <key>CFBundleExecutable</key><string>KlaudsBar</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>

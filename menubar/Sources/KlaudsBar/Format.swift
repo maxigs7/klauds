@@ -6,17 +6,6 @@ enum Format {
         used >= 80 ? .red : used >= 60 ? .orange : nil
     }
 
-    static func symbol(for used: Double?) -> String {
-        guard let used else { return "gauge.with.dots.needle.0percent" }
-        switch used {
-        case ..<25: return "gauge.with.dots.needle.0percent"
-        case ..<45: return "gauge.with.dots.needle.33percent"
-        case ..<60: return "gauge.with.dots.needle.50percent"
-        case ..<80: return "gauge.with.dots.needle.67percent"
-        default: return "gauge.with.dots.needle.100percent"
-        }
-    }
-
     static func until(_ date: Date, now: Date = .now) -> String {
         let left = Int(date.timeIntervalSince(now))
         guard left > 0 else { return "now" }

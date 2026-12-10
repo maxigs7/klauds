@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>klauds</title>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#534AB7"/>
+  <path d="M482.7 539H666.5A73.5 73.5 0 0 0 675.3 392.5A101.1 101.1 0 0 0 477.3 373.8A82.7 82.7 0 0 0 482.7 539Z" fill="none" stroke="#fff" stroke-width="30"/>
+  <path d="M387 754H624.9A95.1 95.1 0 0 0 636.3 564.4A130.8 130.8 0 0 0 380 540.2A107 107 0 0 0 387 754Z" fill="#fff" stroke="#534AB7" stroke-width="34" paint-order="stroke"/>
+</svg>
