@@ -9,6 +9,9 @@ struct MenuContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            if let version = store.update {
+                updateBanner(version)
+            }
             if let error = store.error {
                 errorBanner(error)
             }
@@ -99,6 +102,43 @@ struct MenuContent: View {
         .background(.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
     }
 
+    private func updateBanner(_ version: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+            Text("Klauds \(version) is available")
+                .font(.caption)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if store.busy.contains(Store.updateKey) {
+                ProgressView().controlSize(.small)
+            }
+            Button("Update", action: installUpdate)
+                .controlSize(.small)
+                .disabled(store.busy.contains(Store.updateKey))
+        }
+        .padding(8)
+        .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func installUpdate() {
+        Task {
+            let output = await store.installUpdate()
+            if output?.succeeded == true {
+                Updates.relaunch()
+            } else {
+                Actions.report("Updating Klauds", output)
+            }
+        }
+    }
+
+    private func checkForUpdate() {
+        Task {
+            await store.checkForUpdate()
+            if store.update == nil {
+                Actions.alert("Klauds is up to date", "Version \(Updates.current) is the latest release.")
+            }
+        }
+    }
+
     private var setupCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Set up klauds").font(.headline)
@@ -186,6 +226,8 @@ struct MenuContent: View {
             Button("Open Config Folder") {
                 Actions.open(store.overview?.configHome ?? "\(KlaudsCLI.home)/.config/klauds")
             }
+            Button("Check for Updates…", action: checkForUpdate)
+                .disabled(!store.canUpdate)
             Divider()
             Button("Settings…", action: showSettings)
                 .keyboardShortcut(",", modifiers: .command)

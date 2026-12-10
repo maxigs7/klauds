@@ -9,9 +9,13 @@ final class Store {
     private(set) var isRefreshing = false
     private(set) var busy: Set<String> = []
     private(set) var needsInstall = false
+    /// A newer release's version, once a check found one.
+    private(set) var update: String?
     private var loop: Task<Void, Never>?
+    private var updateLoop: Task<Void, Never>?
 
     static let allAccounts = "*"
+    static let updateKey = "update"
 
     var refreshInterval: Int = UserDefaults.standard.object(forKey: "refreshInterval") as? Int ?? 60 {
         didSet {
@@ -50,6 +54,36 @@ final class Store {
                 _ = try? await KlaudsInstall.install()
                 startLoop()
             }
+        }
+        updateLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.checkForUpdate()
+                try? await Task.sleep(for: .seconds(6 * 3600))
+            }
+        }
+    }
+
+    /// Only a release install can update itself; a klauds from a git checkout is updated there.
+    var canUpdate: Bool { KlaudsInstall.isManaged }
+
+    func checkForUpdate() async {
+        guard canUpdate else { return }
+        if let found = try? await Updates.newer() {
+            update = found
+        } else {
+            update = nil
+        }
+    }
+
+    /// Runs `klauds update` for the CLI and this app; on success the caller relaunches the app.
+    func installUpdate() async -> KlaudsCLI.Output? {
+        busy.insert(Self.updateKey)
+        defer { busy.remove(Self.updateKey) }
+        do {
+            return try await Updates.install()
+        } catch {
+            self.error = error.localizedDescription
+            return nil
         }
     }
 

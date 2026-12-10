@@ -34,18 +34,18 @@ enum KlaudsCLI {
         return env
     }
 
-    static func run(_ arguments: [String]) async throws -> Output {
+    static func run(_ arguments: [String], environment extra: [String: String] = [:]) async throws -> Output {
         guard FileManager.default.isExecutableFile(atPath: executable) else { throw Failure.missing(executable) }
-        return try await exec(executable, arguments)
+        return try await exec(executable, arguments, environment: extra)
     }
 
-    static func exec(_ path: String, _ arguments: [String]) async throws -> Output {
+    static func exec(_ path: String, _ arguments: [String], environment extra: [String: String] = [:]) async throws -> Output {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: path)
                 process.arguments = arguments
-                process.environment = environment
+                process.environment = environment.merging(extra) { _, new in new }
                 process.currentDirectoryURL = URL(fileURLWithPath: home)
                 process.standardInput = FileHandle.nullDevice
                 let pipe = Pipe()

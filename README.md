@@ -56,6 +56,9 @@ klauds update            # latest release; --check only reports
 ```
 
 The menu bar app is **Klauds.dmg** on the same release page; it carries the same CLI and shares that folder.
+`klauds update` also replaces `Klauds.app` (in `~/Applications` or `/Applications`, or `KLAUDS_APP`) when the
+release is newer, and restarts it if it was running. The app checks for a new release every 6 hours and offers
+**Update** in its panel (also **Check for Updates…** under the gear menu), which runs the same command.
 
 **From a clone** (to work on klauds):
 

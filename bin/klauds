@@ -13,7 +13,7 @@ Usage: klauds <command> [args]
 
   setup [--yes]              Interactive first run (re-runnable): accounts, routes,
                              hosts, shared settings, usage tracking, sign-in
-  update [--check]           Install the latest GitHub release (release installs only)
+  update [--check]           Install the latest GitHub release, Klauds.app included (release installs only)
   version                    Installed klauds version
   list                       Accounts, config dirs and signed-in identity
   which [path]               Account that applies to path (default: cwd)
@@ -221,17 +221,40 @@ case "$cmd" in
     fi
     repo="${KLAUDS_REPO:-maxigs7/klauds}"
     current="$(cat "$ROOT/VERSION" 2>/dev/null || echo 0)"
-    newer=0
-    latest="$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | /usr/bin/python3 -I -c '
-import json, re, sys
-tag = json.load(sys.stdin)["tag_name"].lstrip("v")
-key = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
-print(tag)
-sys.exit(0 if key(tag) > key(sys.argv[1]) else 3)' "$current" 2>/dev/null)" || newer=$?
+    latest="$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" \
+      | /usr/bin/python3 -I -c 'import json, sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))' 2>/dev/null)" || true
     [ -n "$latest" ] || ca_die "could not read the latest release of $repo"
-    if [ "$newer" != 0 ]; then echo "klauds $current is up to date (latest release: $latest)"; exit 0; fi
-    echo "klauds $current -> $latest"
+    older() {
+      /usr/bin/python3 -I -c '
+import re, sys
+key = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
+sys.exit(0 if key(sys.argv[1]) < key(sys.argv[2]) else 1)' "$1" "$2"
+    }
+
+    # The menu bar app is updated with the CLI: KLAUDS_APP, else the first Klauds.app in the usual places.
+    app="${KLAUDS_APP:-}"
+    if [ -z "$app" ]; then
+      for d in "$HOME/Applications/Klauds.app" /Applications/Klauds.app; do
+        [ -d "$d" ] && { app="$d"; break; }
+      done
+    fi
+    [ -d "$app" ] || app=""
+    app_version=""
+    [ -n "$app" ] && app_version="$(/usr/bin/defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo 0)"
+
+    cli_old=0; app_old=0
+    older "$current" "$latest" && cli_old=1
+    [ -n "$app" ] && older "$app_version" "$latest" && app_old=1
+    if [ "$cli_old" = 1 ]; then echo "klauds $current -> $latest"; else echo "klauds $current is up to date"; fi
+    if [ "$app_old" = 1 ]; then echo "Klauds.app $app_version -> $latest"
+    elif [ -n "$app" ]; then echo "Klauds.app $app_version is up to date"; fi
+    if [ "$app_old" = 1 ] && [ ! -w "$(dirname "$app")" ]; then
+      echo "note: $(dirname "$app") is not writable: update $app from Klauds.dmg by hand" >&2
+      app_old=0
+    fi
     [ "${1:-}" = "--check" ] && exit 0
+    [ "$cli_old" = 1 ] || [ "$app_old" = 1 ] || exit 0
+    if [ "$app_old" = 1 ]; then export KLAUDS_APP="$app"; else unset KLAUDS_APP; fi
     curl -fsSL "https://github.com/$repo/releases/download/v$latest/klauds-install.sh" \
       | KLAUDS_VERSION="v$latest" KLAUDS_NO_SETUP=1 KLAUDS_INSTALL_DIR="$managed" bash
     ;;

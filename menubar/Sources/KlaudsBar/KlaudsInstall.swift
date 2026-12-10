@@ -32,6 +32,13 @@ enum KlaudsInstall {
         return a == b ? .ready : .outdated
     }
 
+    /// Whether ~/.local/bin/klauds is the copy in Application Support, the only one `klauds update` updates.
+    static var isManaged: Bool {
+        let resolved = URL(fileURLWithPath: KlaudsCLI.executable).resolvingSymlinksInPath().path
+        return FileManager.default.isExecutableFile(atPath: KlaudsCLI.executable)
+            && resolved.hasPrefix(managed.resolvingSymlinksInPath().path + "/")
+    }
+
     static func install() async throws -> KlaudsCLI.Output {
         guard let bundled else { throw KlaudsCLI.Failure.failed("This build has no bundled klauds (use build.sh).") }
         let fm = FileManager.default
