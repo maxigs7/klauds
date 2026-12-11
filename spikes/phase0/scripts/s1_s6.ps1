@@ -54,9 +54,10 @@ Res 'S1' 'credential-manager-diff' @{ changed = ($credBefore -ne $credAfter); af
 $p2 = Start-Process -FilePath $claude -PassThru -WindowStyle Hidden
 Start-Sleep 4
 $renameError = $null
+$aliveAtRename = -not $p2.HasExited
 try { Rename-Item $cfg ($cfg + '-moved') -ErrorAction Stop } catch { $renameError = "$_" }
 if (-not $p2.HasExited) { Stop-Process -Id $p2.Id -Force -ErrorAction SilentlyContinue }
-Res 'S6' 'rename-while-running' @{ stillRunning = (-not $p2.HasExited); renameError = $renameError; renamed = (Test-Path ($cfg + '-moved')) }
+Res 'S6' 'rename-while-running' @{ aliveAtRename = $aliveAtRename; renameError = $renameError; renamed = (Test-Path ($cfg + '-moved')) }
 
 # Strings of the Windows build around the credential store (same extractor as on macOS).
 $real = (Get-Item $claude).Target; if (-not $real) { $real = $claude }

@@ -70,7 +70,14 @@ type threadEntry32 struct {
 // launch starts claude suspended, puts it in a kill-on-close job (so it dies with the router, e.g. when VS Code
 // TerminateProcess-es the wrapper), resumes it, ignores Ctrl+C/Break in the router and forwards the exit code.
 func launch(real string, args []string, env []string) int {
-	signal.Ignore(os.Interrupt)
+	// signal.Ignore is not enough on Windows: the runtime's console handler then returns FALSE and the default
+	// handler kills the router with STATUS_CONTROL_C_EXIT. Notify makes the handler return TRUE.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt)
+	go func() {
+		for range sigs {
+		}
+	}()
 
 	job, _, err := procCreateJobObjectW.Call(0, 0)
 	if job == 0 {

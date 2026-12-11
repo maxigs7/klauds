@@ -26,7 +26,7 @@ tmp="$(mktemp -d)"; mkdir -p "$tmp/shims" "$tmp/real"
 cp "$router" "$tmp/shims/claude$exe"; cp "$stub" "$tmp/real/claude$exe"
 line="$(PATH="$tmp/shims:$tmp/real:$PATH" claude --x 2>&1 >/dev/null | grep '^STUB ')"
 case "$line" in *'"--x"'*) ok=true ;; *) ok=false ;; esac
-case "$line" in *'/real/claude'*) ;; *) ok=false ;; esac
+case "${line//\\\\//}" in *'/real/claude'*) ;; *) ok=false ;; esac # JSON on Windows escapes \ as \\
 # shellcheck disable=SC1003
 res "path-shim-resolves-real" "$ok" "$(printf '%s' "$line" | tr -d '"\\' | cut -c1-200)"
 
