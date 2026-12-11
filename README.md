@@ -1,6 +1,19 @@
-# klauds
+<p align="center">
+  <img src="menubar/icon/klauds.svg" width="160" alt="klauds logo: a bot in front of two others">
+</p>
 
-Run several Claude accounts side by side on macOS, picked automatically by project folder.
+<h1 align="center">klauds</h1>
+
+<p align="center">Run several Claude accounts side by side on macOS, picked automatically by project folder.</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/menubar-dark.png">
+    <img src="docs/menubar-light.png" width="360" alt="Menu bar icon: a bot head that fills up as the busiest account's usage grows">
+  </picture>
+  <br>
+  <sub>The menu bar icon fills up with the busiest account's usage.</sub>
+</p>
 
 ## How it works
 

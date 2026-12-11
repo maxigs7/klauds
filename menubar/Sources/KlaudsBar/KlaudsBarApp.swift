@@ -11,7 +11,7 @@ struct KlaudsBarApp: App {
             MenuContent(store: Self.store)
         } label: {
             let peak = Self.store.peakUsage
-            Image(nsImage: CloudMark.menuBarImage(usage: peak))
+            Image(nsImage: BotMark.menuBarImage(usage: peak))
             if let peak, Self.store.showsPercentage {
                 Text("\(Int(peak.rounded()))%").monospacedDigit()
             }

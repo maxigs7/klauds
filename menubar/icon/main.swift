@@ -1,5 +1,5 @@
 // Writes the app icon as an .iconset folder (for iconutil): make-icon <dir>.iconset
-// Built by build.sh together with Sources/KlaudsBar/CloudMark.swift.
+// The design is laid out on a 100-unit square (y down), the same as icon/klauds.svg.
 import AppKit
 
 guard CommandLine.arguments.count == 2 else {
@@ -9,9 +9,13 @@ guard CommandLine.arguments.count == 2 else {
 let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
-let purple = NSColor(srgbRed: 0x53 / 255, green: 0x4A / 255, blue: 0xB7 / 255, alpha: 1)
+func color(_ hex: Int) -> NSColor {
+    NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+}
+let night = color(0x26215C), lilac = color(0xAFA9EC), mint = color(0x5DCAA5)
 
-/// Draws on Apple's 1024-unit icon grid: an 824-unit body inset by 100, so the icon sits like the system's.
+/// Draws on Apple's 1024-pixel icon grid: the 100-unit design fills the 824-pixel body inset by 100.
 func render(pixels: Int) -> Data {
     let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
@@ -19,25 +23,54 @@ func render(pixels: Int) -> Data {
         bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    let u = CGFloat(pixels) / 1024
+    let unit = 8.24 * CGFloat(pixels) / 1024
+    let inset = 100 * CGFloat(pixels) / 1024
 
-    purple.setFill()
-    NSBezierPath(roundedRect: NSRect(x: 100 * u, y: 100 * u, width: 824 * u, height: 824 * u),
-                 xRadius: 185 * u, yRadius: 185 * u).fill()
+    func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
+        NSRect(x: inset + x * unit, y: CGFloat(pixels) - inset - (y + h) * unit, width: w * unit, height: h * unit)
+    }
+    func point(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
+        NSPoint(x: inset + x * unit, y: CGFloat(pixels) - inset - y * unit)
+    }
+    func rounded(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> NSBezierPath {
+        NSBezierPath(roundedRect: rect(x, y, w, h), xRadius: r * unit, yRadius: r * unit)
+    }
+    func line(_ a: NSPoint, _ b: NSPoint, _ width: CGFloat, _ color: NSColor) {
+        let path = NSBezierPath()
+        path.move(to: a)
+        path.line(to: b)
+        path.lineWidth = width * unit
+        path.lineCapStyle = .round
+        color.setStroke()
+        path.stroke()
+    }
 
-    let back = CloudMark.path(width: 340 * u, origin: NSPoint(x: 400 * u, y: 485 * u))
-    back.lineWidth = 30 * u
-    NSColor.white.setStroke()
-    back.stroke()
+    night.setFill()
+    rounded(0, 0, 100, 100, 22).fill()
 
-    let front = CloudMark.path(width: 440 * u, origin: NSPoint(x: 280 * u, y: 270 * u))
+    // The other accounts: two smaller bots on either side.
+    lilac.setFill()
+    rounded(12, 48, 24, 20, 7).fill()
+    rounded(64, 48, 24, 20, 7).fill()
+    night.setFill()
+    for x in [19, 26, 71, 78] as [CGFloat] {
+        rounded(x, 54, 3.5, 7, 1.75).fill()
+    }
+
+    // The active account: the bot in front, antenna lit.
+    line(point(50, 38), point(50, 29), 4, .white)
+    mint.setFill()
+    NSBezierPath(ovalIn: rect(45.5, 20.5, 9, 9)).fill()
+    let head = rounded(30, 37, 40, 32, 11)
+    head.lineWidth = 8 * unit
+    night.setStroke()
+    head.stroke()
     NSColor.white.setFill()
-    front.fill()
-    front.lineWidth = 34 * u
-    purple.setStroke()
-    front.stroke()
-    NSColor.white.setFill()
-    front.fill()
+    head.fill()
+    night.setFill()
+    rounded(40, 47, 5, 10, 2.5).fill()
+    rounded(55, 47, 5, 10, 2.5).fill()
+    line(point(30, 76), point(70, 76), 4, mint)
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!

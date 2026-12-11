@@ -22,8 +22,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/klauds"
 cp "$BIN" "$APP/Contents/MacOS/KlaudsBar"
 
-# App icon, drawn from the same CloudMark geometry as the menu bar icon.
-swiftc -O -o build/make-icon icon/main.swift Sources/KlaudsBar/CloudMark.swift
+# App icon, drawn by icon/main.swift (the same design as icon/klauds.svg).
+swiftc -O -o build/make-icon icon/main.swift
 rm -rf build/AppIcon.iconset
 build/make-icon build/AppIcon.iconset
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" build/AppIcon.iconset
