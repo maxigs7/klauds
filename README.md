@@ -348,6 +348,59 @@ the VS Code panel lists the same, and resuming goes through the router, so it ru
 
 Both never overwrite: identical files are skipped, differing ones are reported and the hub copy kept.
 
+## Development
+
+### Tools
+
+| Tool | For | Install (macOS) |
+|---|---|---|
+| bash, `/usr/bin/python3` | the CLI as it ships today | `xcode-select --install` |
+| Swift toolchain | `menubar/` | Command Line Tools (same as above) |
+| ShellCheck | linting `bin/`, `lib/common.sh`, scripts | `brew install shellcheck` |
+| Go (stable) | the multiplatform port and its spikes (`spikes/`) | `brew install go` |
+| Node.js, Bun | spike probes that reproduce how VS Code and Claude Code see the router and links | `brew install node oven-sh/bun/bun` |
+| actionlint | linting `.github/workflows/` | `brew install actionlint` |
+| gh | releases (`scripts/release.sh --publish`), reading CI runs | `brew install gh` |
+
+### Working on the CLI
+
+Run it from the clone without touching your real setup: `install.sh` takes `BIN_DIR` (where it links the commands)
+and every command takes `KLAUDS_HOME` (accounts, routes, state; default `~/.config/klauds`).
+
+```bash
+BIN_DIR="$PWD/.dev/bin" KLAUDS_HOME="$PWD/.dev/config" KLAUDS_NO_SETUP=1 ./install.sh
+KLAUDS_HOME="$PWD/.dev/config" .dev/bin/klauds list
+```
+
+`./install.sh` without those variables links the clone into `~/.local/bin` for real use (see [Install](#install)).
+
+Checks before a commit:
+
+```bash
+shellcheck -x -P SCRIPTDIR -e SC2088 bin/klauds bin/klauds-route lib/common.sh install.sh scripts/*.sh menubar/*.sh
+python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' lib/*.py lib/integrations/*.py
+actionlint
+menubar/build.sh               # if menubar/ changed
+scripts/release.sh --cli-only  # packaging still works
+```
+
+`SC2088` is excluded on purpose: `lib/common.sh` matches a literal `~/` to expand it itself. The Python check only
+parses (no `__pycache__` in the tree); there is no test suite yet.
+
+### Multiplatform port (in progress)
+
+The plan is in [docs/plans/multiplatform.md](docs/plans/multiplatform.md). Phase 0 checks its assumptions with
+throwaway spikes in `spikes/phase0/` (findings in `spikes/phase0/static/FINDINGS.md`):
+
+```bash
+spikes/phase0/run.sh           # builds the Go probes into spikes/phase0/out/ and runs what this OS can run
+spikes/phase0/run.sh --build   # build only
+```
+
+Every probe prints a `RESULT {json}` line; the run ends with the count of results that are not ok. The Windows-only
+probes (PowerShell, cmd, Ctrl+Break, the real Claude Code) run in `.github/workflows/spike-phase0.yml` on
+`windows-latest`, which also runs `run.sh` on Linux and macOS.
+
 ## Limits
 
 - **VS Code**: the panel's own account display and sign-in button read `~/.claude`, not the routed account; check

@@ -1,0 +1,81 @@
+# Phase 0 spikes for the multiplatform port (docs/plans/multiplatform.md). Throwaway: removed with spikes/.
+# Every driver prints "RESULT {json}" lines and exits 0; the job summary collects them.
+name: spike-phase0
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["plan/**"]
+    paths: ["spikes/phase0/**", ".github/workflows/spike-phase0.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  process-and-links:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: spikes/phase0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Build and run (bash)
+        shell: bash
+        run: BIN="$RUNNER_TEMP/bin" OUT="$RUNNER_TEMP/results.txt" ./run.sh
+
+      - name: S3 pwsh
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/s3.ps1 $env:BIN | Tee-Object -Append -FilePath "$env:RUNNER_TEMP/results.txt"
+
+      - name: S3 cmd
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call scripts\s3.cmd "%BIN%" >> "%RUNNER_TEMP%\results.txt" & type "%RUNNER_TEMP%\results.txt"
+
+      - name: S3 ctrl-break
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:STUB_MODE = 'ctrl'; $env:STUB_PIDFILE = "$env:RUNNER_TEMP\ctrl.pid"
+          & "$env:BIN\ctrlsend.exe" "$env:BIN\router.exe" "$env:BIN\claude-stub.exe" | Tee-Object -Append -FilePath "$env:RUNNER_TEMP/results.txt"
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          { echo "### ${{ matrix.os }}"; echo '```'; grep '^RESULT ' "$RUNNER_TEMP/results.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  claude-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: spikes/phase0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Claude Code (official installer)
+        shell: pwsh
+        run: |
+          irm https://claude.ai/install.ps1 | iex
+          "$env:USERPROFILE\.local\bin" | Out-File -Append -FilePath $env:GITHUB_PATH
+
+      - name: S1 / S6
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/s1_s6.ps1 (Get-Location).Path | Tee-Object -FilePath "$env:RUNNER_TEMP/results.txt"
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          { echo "### claude-windows"; echo '```'; grep '^RESULT ' "$RUNNER_TEMP/results.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -23,3 +23,6 @@ xcuserdata/
 *.p12
 *.cer
 *.keychain-db
+
+# Local dev sandbox (README: Working on the CLI)
+/.dev/
