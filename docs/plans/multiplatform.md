@@ -32,9 +32,9 @@ internal/
   route/                  resolution (env > CLAUDE_CONFIG_DIR > marker > routes > *), launch
                           launch_unix.go (syscall.Exec), launch_windows.go (spawn + Job Object)
   pathutil/               canonicalization: case folding, separators, drive letters, UNC, ~
-  fslink/                 dir/file links: link_unix.go (symlink), link_windows.go (junction / symlink / hardlink / tracked copy)
+  fslink/                 dir/file links: link_unix.go (symlink), link_windows.go (junction / symlink / tracked copy)
   credential/             where a login lives: keychain_darwin.go, file_other.go (.credentials.json); read-only
-  session/                registry of routed sessions (pid → account) + liveness, replaces `ps -E`
+  session/                reads Claude's `sessions/<pid>.json` per account + liveness, replaces `ps -E`
   account/                identity from .claude.json, add / move / pin
   sync/                   hub → accounts: links, CLAUDE.md import, settings merge, MCP via `claude mcp add-json`
   history/                share-history, import-history
@@ -52,11 +52,11 @@ Tests sit next to the code (`foo.go` → `foo_test.go`), fixtures in `testdata/`
 
 | Area | macOS (today) | Windows |
 |---|---|---|
-| Router | bash `exec` | `klauds-route.exe`. Must be an `.exe`: VS Code's `claudeProcessWrapper` spawns without a shell and Node refuses `.cmd`/`.bat` (CVE-2024-27980). No `exec()`: spawn child, inherit stdio, forward exit code, ignore Ctrl+C in the parent, Job Object with kill-on-close. |
+| Router | bash `exec` | `klauds-route.exe`. Must be an `.exe`: VS Code's `claudeProcessWrapper` spawns without a shell and Node refuses `.cmd`/`.bat` (CVE-2024-27980). No `exec()`: spawn child, inherit stdio, forward exit code, ignore Ctrl+C in the parent (`signal.Notify` + drain; `signal.Ignore` is not enough, see S3), Job Object with kill-on-close. |
 | `claude` in shells | function in `.zshrc` / `.bashrc` | **Primary:** shim dir `%LOCALAPPDATA%\Klauds\shims` with `claude.exe` (= router) first on user PATH; covers cmd, PowerShell, Git Bash and any program. **Optional:** `$PROFILE` function, Git Bash `.bashrc` block, cmd `doskey` via `HKCU\…\Command Processor\AutoRun`. Real-binary lookup skips self by canonical path + a recursion-guard env var. |
-| Credentials | Keychain item keyed by dir hash | Believed to be `<config dir>/.credentials.json`, possibly `.credentials.json.sealed` (verify, spike S1). `move` can carry the login; `remove` relies on `claude auth logout` deleting it; no Keychain cleanup hints on Windows/Linux. |
-| Links | `os.symlink` | Dirs: junctions (no privilege, absolute targets). Files: symlink if allowed (Developer Mode), else hardlink, else copy recorded in sync state and refreshed on every `sync`. |
-| Open sessions | `ps -Eww` reads `CLAUDE_CONFIG_DIR` (overview count, and the safety gate of `move`, `share-history`, `remove`) | Router writes `state/sessions/<pid>.json`; liveness via `OpenProcess` / `kill(pid,0)` + start-time check against pid reuse. Same code on every OS, but it only sees routed sessions: the gate also needs a signal Claude itself leaves in the config dir (lock files, spike S6). On Windows, moves use a same-volume rename first so an open handle fails the whole move instead of leaving it half done. |
+| Credentials | Keychain item keyed by dir hash | Windows Credential Manager, `<config dir>/.credentials.json` only as plaintext fallback (S1). Target name not known yet, so assume `move` cannot carry the login (log in again, as on macOS); `remove` relies on `claude auth logout`. Linux: plaintext file. |
+| Links | `os.symlink` | Dirs: junctions (no privilege, absolute targets). Files: symlink if allowed (Developer Mode), else copy recorded in sync state and refreshed on every `sync` (no hardlinks: atomic saves break them, S4). |
+| Open sessions | `ps -Eww` reads `CLAUDE_CONFIG_DIR` (overview count, and the safety gate of `move`, `share-history`, `remove`) | Read Claude's own `<config dir>/sessions/<pid>.json` on every OS; liveness via `OpenProcess` / `kill(pid,0)` + `procStart` check against pid reuse (S6). No router registry. A rename of the config dir **succeeds** on Windows while `claude` runs, so it is not a guard. |
 | Paths in routes / markers | POSIX prefix match | Case-insensitive, `\` and `/`, drive roots, UNC; marker walk stops at the volume root. |
 | Config home | `~/.config/klauds` | `%APPDATA%\klauds` (overridable by `KLAUDS_HOME`). Hub stays `%USERPROFILE%\.claude`, accounts `%USERPROFILE%\.klauds\<name>`. |
 | Editor settings | `~/Library/Application Support/<Code…>/User` | `%APPDATA%\<Code…>\User`; Linux `~/.config/<Code…>/User`. |
@@ -77,6 +77,7 @@ Each phase ends with something mergeable; bash/Python keep working until step 7.
 - **S6** What a running `claude` leaves in its config dir (lock / pid files) that `move`, `share-history` and `remove` can check for open sessions without `ps`; and what `claude auth logout` deletes on each OS.
 
 Output: a short findings section appended to this file; adjust the plan where an assumption fails.
+**Done:** see [Phase 0 findings](#phase-0-findings); probes in `spikes/phase0/`, CI `spike-phase0.yml`.
 
 ### 1. Scaffold
 
@@ -93,7 +94,6 @@ Exit: empty binary builds and CI is green on three OSes.
 - `config`, `pathutil`, `route` resolution with table-driven tests (named subtests) covering Windows paths.
 - **Parity tests:** fixtures of `accounts` / `routes` / markers run through `ca_resolve` (bash) and Go, outputs compared (macOS/Linux CI).
 - Router launch per OS; integration tests behind `//go:build integration` with a stub `claude` that echoes argv, env and cwd.
-- Session registry written by the router.
 - macOS opt-in: `KLAUDS_ROUTER=go` or a manual relink to try the Go router.
 
 Exit: Go router routes correctly on all three OSes, with exit codes and signals verified (S3).
@@ -137,6 +137,29 @@ Remove `bin/*` bash, `lib/*.py`, `lib/common.sh`, `install.sh` (replaced by `kla
 
 Separate plan. Reads `klauds overview` like the Swift app; candidates: Go + systray, Wails, or .NET. Reuses the bot
 logo (`menubar/icon/klauds.svg`) and the usage-filled tray icon idea from the macOS app.
+
+## Phase 0 findings
+
+Baseline: Claude Code 2.1.346, VS Code extension 2.1.345, GitHub Actions `windows-latest` / `ubuntu-latest` /
+`macos-latest` (run 48900054912: all probes ok). Static details in `spikes/phase0/static/FINDINGS.md`.
+
+| Spike | Verdict | Evidence | Plan change |
+|---|---|---|---|
+| S1 credentials | **Changed** | Binary has `windows-credman-with-plaintext-fallback`; unsigned `auth status` writes nothing to Credential Manager; `auth status` honors `CLAUDE_CONFIG_DIR`. | `credential/` reads Credential Manager, then `.credentials.json`. Credentials table row updated. |
+| S2 VS Code wrapper | **Confirmed** | `.exe` router gets argv (spaces, quotes, `\`), cwd, env and exit code; `.cmd` wrapper → `EINVAL`; killing the router kills `claude` (Job Object). | Job Object is mandatory. |
+| S3 process semantics | **Confirmed, one fix** | Exit codes 0/1/42, crash, stdin pipe, PATH shim, recursion guard pass in Git Bash, pwsh and cmd. Ctrl+Break: `claude` gets it and exits 130; the router died with `STATUS_CONTROL_C_EXIT` under `signal.Ignore`, and forwards 130 with `signal.Notify` + drain. | Router uses `signal.Notify`. |
+| S4 links | **Confirmed** | Junctions work unelevated; Node and Bun read and watch through them. Hardlinks see in-place writes, not atomic saves (all OSes). Symlinks worked, but the runner has Developer Mode on. | Files: symlink if allowed, else **copy** (hardlink dropped: editors save atomically). |
+| S5 usage endpoint | **Confirmed, undocumented** | `GET /api/oauth/usage`, `five_hour` / `seven_day` / `utilization` / `resets_at`; Claude refreshes on 401. | klauds never refreshes; 401 = stale. |
+| S6 sessions | **Replaced** | macOS: `sessions/<pid>.json` (pid, `procStart`, kind, entrypoint, status), removed on exit. Windows unsigned: only `sessions/<pid>.<hash>.key`, left behind after a forced kill. Renaming the config dir while `claude` runs succeeds on Windows. | Router registry dropped; `session/` reads Claude's files. Rename-first guard dropped. |
+
+Residuals (need a real Windows user, signed in):
+
+1. `sessions/<pid>.json` on Windows once signed in: written at all, `procStart` / `pidDomain` format.
+2. Credential Manager target name, and whether it embeds a hash of `CLAUDE_CONFIG_DIR` (decides whether `move` carries the login).
+3. What `claude auth logout` deletes on Windows.
+4. One VS Code session through the router; console resize and TUI under the router in Windows Terminal.
+5. Symlinks for a normal user without Developer Mode (expected to fail → copy path).
+6. A real `/api/oauth/usage` response, run by the user (not Claude).
 
 ## Security notes
 
