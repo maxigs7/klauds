@@ -303,6 +303,24 @@ klauds login personal
 The Keychain item is keyed by the dir path, so log in again afterwards (`klauds login <account>`),
 then run `klauds sync <account>`.
 
+### Removing an account
+
+`klauds remove <account> [--route-to <account>] [--keep-dir] [--dry-run]` unregisters an account, e.g. when its
+subscription ends:
+
+- **Routes** that name it go to `--route-to`, or are dropped so those folders fall back to `*`. If it is the `*`
+  account, `--route-to` is required.
+- **History** it still keeps in its own `projects/` / `file-history/` is moved into the hub first (never
+  overwriting), so `/resume` keeps listing those sessions under the folder's new account.
+- It **signs out** (`claude auth logout`, which deletes its Keychain item) and its **dir** is moved to
+  `~/.config/klauds/backups/<timestamp>/<account>/dir` (`--keep-dir` leaves it where it is). Its usage records,
+  `state/<account>.json` and `settings.<account>.json` go to the same backup.
+- Refuses while that account has sessions open. A `default` account (`~/.claude`) is only unregistered: the hub,
+  its login and its history stay.
+
+`.klauds-account` markers that name the account are not searched for; re-pin those folders with `klauds pin`.
+Claude Desktop keeps its own session list per claude.ai account; `remove` doesn't touch it.
+
 ### Shared history
 
 Transcripts (`projects/`, keyed by project path) and edit checkpoints (`file-history/`, keyed by session id)

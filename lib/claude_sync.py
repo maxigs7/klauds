@@ -11,6 +11,7 @@ For every account and the hub itself:
 History: share-history moves an account's projects/ and file-history/ into the hub and links
 them; import-history copies them from any old config dir into the hub.
 move relocates an account dir (or detaches an account from the default ~/.claude).
+remove unregisters an account: routes, login, dir (kept in backups/), its history merged into the hub.
 
 Ownership is tracked in $CA_HOME/state/<account>.json, so sync only ever removes what the
 shared files listed; anything else written by the user or by Claude stays untouched.
@@ -627,16 +628,97 @@ def detach_from_hub(ctx: Ctx, name: str, new: str) -> None:
         os.symlink(os.path.join(HUB, "projects"), os.path.join(new, "projects"))
 
 
+def cmd_remove(ctx: Ctx, accounts: List[Account], name: str, route_to: Optional[str], keep_dir: bool) -> None:
+    """Unregister an account: its routes, its login, its dir (into backups/) and its klauds state.
+    History it still keeps on its own is moved into the hub first, so no transcript is lost."""
+    by_name = dict(accounts)
+    acct = by_name[name]
+    if len(accounts) == 1:
+        sys.exit(f"'{name}' is the only account")
+    if route_to is not None and (route_to == name or route_to not in by_name):
+        sys.exit(f"--route-to must name another account ({', '.join(n for n, _ in accounts if n != name)})")
+    routes_path = os.path.join(ctx.ca_home, "routes")
+    routes = open(routes_path).read().splitlines(True) if os.path.isfile(routes_path) else []
+    hits = [l.split() for l in routes if len(l.split()) >= 2 and not l.startswith("#") and l.split()[1] == name]
+    if any(p[0] == "*" for p in hits) and route_to is None:
+        sys.exit(f"'{name}' is the account for every other folder (*): pass --route-to <account>")
+    hub = acct == HUB
+    if not hub:
+        pids = running_for(acct)
+        if pids:
+            msg = f"close Claude sessions of '{name}' first (pids: {' '.join(pids)})"
+            if not ctx.dry:
+                sys.exit(msg)
+            print("  note: " + msg)
+
+    print(f"[{name}] {tilde(acct)}")
+    for prefix, *_ in hits:
+        verb = f"route {prefix} to '{route_to}'" if route_to else f"drop route {prefix}"
+        ctx.act(verb + (" (falls back to *)" if not route_to else ""))
+    if hits and not ctx.dry:
+        ctx.backup(name, routes_path, "routes")
+        with open(routes_path, "w") as fh:
+            for line in routes:
+                parts = line.split()
+                if len(parts) >= 2 and not line.startswith("#") and parts[1] == name:
+                    if not route_to:
+                        continue
+                    line = f"{parts[0]:<24} {route_to}\n"
+                fh.write(line)
+
+    if hub:
+        print("  ~/.claude stays as it is: it is the hub, and Claude Desktop and the VS Code panel use its login")
+    else:
+        for d in HISTORY_DIRS:
+            src = os.path.join(acct, d)
+            if os.path.isdir(src) and not os.path.islink(src):
+                report(d, "would move" if ctx.dry else "moved", os.path.join(HUB, d),
+                       *merge_tree(ctx, src, os.path.join(HUB, d), move=True))
+        signed_in = bool(load_json(state_file_for(acct), {}).get("oauthAccount"))
+        if signed_in and ctx.act("sign out (claude auth logout)"):
+            run_claude(acct, ["auth", "logout"])
+        if not keep_dir and os.path.isdir(acct):
+            keep = os.path.join(ctx.ca_home, "backups", ctx.stamp, name, "dir")
+            if ctx.act(f"move {tilde(acct)} to {tilde(keep)}"):
+                os.makedirs(os.path.dirname(keep), exist_ok=True)
+                shutil.move(acct, keep)
+
+    leftovers = [os.path.join(ctx.ca_home, "state", name + ".json"),
+                 os.path.join(ctx.ca_home, "state", "usage", name),
+                 os.path.join(ctx.ca_home, f"settings.{name}.json")]
+    for path in leftovers:
+        if os.path.lexists(path) and ctx.act(f"move {tilde(path)} to backups"):
+            dst = os.path.join(ctx.ca_home, "backups", ctx.stamp, name, os.path.relpath(path, ctx.ca_home))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(path, dst)
+
+    if ctx.act(f"remove '{name}' from accounts"):
+        path = os.path.join(ctx.ca_home, "accounts")
+        ctx.backup(name, path, "accounts")
+        lines = open(path).read().splitlines(True)
+        with open(path, "w") as fh:
+            fh.writelines(l for l in lines if not (l.split() and l.split()[0] == name))
+
+    if ctx.dry:
+        return
+    print(f"\nbackups: {tilde(os.path.join(ctx.ca_home, 'backups', ctx.stamp, name))}")
+    if not hub:
+        print(f"if the login is still in the Keychain: security delete-generic-password -s '{keychain_service(acct)}'")
+    print(f"folders pinned to '{name}' with .klauds-account no longer route: re-pin them (klauds pin)")
+
+
 # ---------------------------------------------------------------- main
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="klauds")
-    ap.add_argument("command", choices=["sync", "init-shared", "share-history", "move", "import-history"])
+    ap.add_argument("command", choices=["sync", "init-shared", "share-history", "move", "import-history", "remove"])
     ap.add_argument("account", nargs="?")
     ap.add_argument("target", nargs="?")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true")
-    args = ap.parse_args()
+    ap.add_argument("--route-to")
+    ap.add_argument("--keep-dir", action="store_true")
+    args = ap.parse_intermixed_args()
 
     ca_home = os.environ.get("CA_HOME") or os.path.join(
         os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "klauds")
@@ -658,6 +740,10 @@ def main() -> None:
         if not (args.account and args.target):
             sys.exit("usage: klauds move <account> <new dir> [--dry-run]")
         cmd_move(ctx, accounts, args.account, args.target)
+    elif args.command == "remove":
+        if not args.account:
+            sys.exit("usage: klauds remove <account> [--route-to <account>] [--keep-dir] [--dry-run]")
+        cmd_remove(ctx, accounts, args.account, args.route_to, args.keep_dir)
     else:
         if not args.account:
             sys.exit("usage: klauds share-history <account>")

@@ -25,6 +25,10 @@ Usage: klauds <command> [args]
   move <account> <dir> [--dry-run]
                              Relocate an account dir (from "default": copy its own
                              parts out of ~/.claude); then log in again
+  remove <account> [--route-to <account>] [--keep-dir] [--dry-run]
+                             Unregister an account: its routes go to --route-to (or
+                             fall back to *), it signs out, its own history moves to
+                             ~/.claude and its dir goes to backups/ (--keep-dir: stays)
   usage [account...] [--watch [s]] [--details] [--json]
                              Plan limits per account (session / week), time to
                              reset and activity, as the status line recorded them
@@ -133,7 +137,7 @@ case "$cmd" in
     fi
     ;;
 
-  sync|init-shared|share-history|move|import-history)
+  sync|init-shared|share-history|move|import-history|remove)
     ca_require_config
     CA_HOME="$CA_HOME" CA_CLAUDE_BIN="$(real_claude)" exec /usr/bin/python3 -I "$ROOT/lib/claude_sync.py" "$cmd" "$@"
     ;;
