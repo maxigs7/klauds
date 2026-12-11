@@ -641,7 +641,7 @@ def cmd_remove(ctx: Ctx, accounts: List[Account], name: str, route_to: Optional[
     routes = open(routes_path).read().splitlines(True) if os.path.isfile(routes_path) else []
     hits = [l.split() for l in routes if len(l.split()) >= 2 and not l.startswith("#") and l.split()[1] == name]
     if any(p[0] == "*" for p in hits) and route_to is None:
-        sys.exit(f"'{name}' is the account for every other folder (*): pass --route-to <account>")
+        sys.exit(f"'{name}' is the account for every other folder (*): pass --route-to <account> or run klauds default <account> first")
     hub = acct == HUB
     if not hub:
         pids = running_for(acct)

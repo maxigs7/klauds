@@ -134,6 +134,7 @@ klauds add personal            # registers ~/.klauds/personal
 klauds sync personal           # share skills, agents, CLAUDE.md, settings
 klauds login personal
 klauds pin personal ~/DEV/foo  # writes ~/DEV/foo/.klauds-account
+klauds default personal        # account for every other folder (the * route); no arg: show it
 klauds run client -p "…"       # one-off run under another account
 KLAUDS_ACCOUNT=personal claude      # same, through routing
 ```
@@ -309,7 +310,7 @@ then run `klauds sync <account>`.
 subscription ends:
 
 - **Routes** that name it go to `--route-to`, or are dropped so those folders fall back to `*`. If it is the `*`
-  account, `--route-to` is required.
+  account, `--route-to` is required (or switch it first with `klauds default <account>`).
 - **History** it still keeps in its own `projects/` / `file-history/` is moved into the hub first (never
   overwriting), so `/resume` keeps listing those sessions under the folder's new account.
 - It **signs out** (`claude auth logout`, which deletes its Keychain item) and its **dir** is moved to

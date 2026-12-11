@@ -43,6 +43,7 @@ Usage: klauds <command> [args]
   integrate <host>... [--remove] [--dry-run]
                              Wire a host to klauds-route (or unwire it)
   doctor                     Check the router and every host in use
+  default [account]          Account for every other folder (the * route): show it, or set it
   pin <account> [path]       Write a $CA_MARKER marker (default: cwd)
   init-shared [--force]      Seed settings.shared.json with what all accounts agree on
   sync [account] [--dry-run] Share ~/.claude content + shared settings with accounts
@@ -123,6 +124,19 @@ case "$cmd" in
     [ "$dir" = "default" ] || mkdir -p "$(ca_expand "$dir")"
     echo "added $1 -> $dir"
     echo "next: klauds sync $1 && klauds login $1"
+    ;;
+
+  default)
+    ca_require_config
+    if [ $# -eq 0 ]; then
+      cur="$(awk '$1 == "*" { print $2; exit }' "$CA_ROUTES_FILE" 2>/dev/null || true)"
+      [ -n "$cur" ] || ca_die "no * route in $CA_ROUTES_FILE (klauds default <account>)"
+      echo "$cur"; exit 0
+    fi
+    need_account "$1"
+    /usr/bin/python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from klauds_setup import set_default_route; set_default_route(sys.argv[2], sys.argv[3])' \
+      "$ROOT/lib" "$CA_ROUTES_FILE" "$1"
+    echo "every other folder (*) -> $1"
     ;;
 
   pin)
