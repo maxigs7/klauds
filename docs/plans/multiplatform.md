@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: draft, nothing implemented. Branch: `plan/multiplatform`.
+Status: draft, nothing implemented. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -54,9 +54,9 @@ Tests sit next to the code (`foo.go` → `foo_test.go`), fixtures in `testdata/`
 |---|---|---|
 | Router | bash `exec` | `klauds-route.exe`. Must be an `.exe`: VS Code's `claudeProcessWrapper` spawns without a shell and Node refuses `.cmd`/`.bat` (CVE-2024-27980). No `exec()`: spawn child, inherit stdio, forward exit code, ignore Ctrl+C in the parent, Job Object with kill-on-close. |
 | `claude` in shells | function in `.zshrc` / `.bashrc` | **Primary:** shim dir `%LOCALAPPDATA%\Klauds\shims` with `claude.exe` (= router) first on user PATH; covers cmd, PowerShell, Git Bash and any program. **Optional:** `$PROFILE` function, Git Bash `.bashrc` block, cmd `doskey` via `HKCU\…\Command Processor\AutoRun`. Real-binary lookup skips self by canonical path + a recursion-guard env var. |
-| Credentials | Keychain item keyed by dir hash | Believed to be `<config dir>/.credentials.json` (verify, spike S1). `move` can carry the login; no Keychain cleanup hint. |
+| Credentials | Keychain item keyed by dir hash | Believed to be `<config dir>/.credentials.json`, possibly `.credentials.json.sealed` (verify, spike S1). `move` can carry the login; `remove` relies on `claude auth logout` deleting it; no Keychain cleanup hints on Windows/Linux. |
 | Links | `os.symlink` | Dirs: junctions (no privilege, absolute targets). Files: symlink if allowed (Developer Mode), else hardlink, else copy recorded in sync state and refreshed on every `sync`. |
-| Open sessions | `ps -Eww` reads `CLAUDE_CONFIG_DIR` | Router writes `state/sessions/<pid>.json`; liveness via `OpenProcess` / `kill(pid,0)` + start-time check against pid reuse. Same code on every OS; counts only routed sessions. |
+| Open sessions | `ps -Eww` reads `CLAUDE_CONFIG_DIR` (overview count, and the safety gate of `move`, `share-history`, `remove`) | Router writes `state/sessions/<pid>.json`; liveness via `OpenProcess` / `kill(pid,0)` + start-time check against pid reuse. Same code on every OS, but it only sees routed sessions: the gate also needs a signal Claude itself leaves in the config dir (lock files, spike S6). On Windows, moves use a same-volume rename first so an open handle fails the whole move instead of leaving it half done. |
 | Paths in routes / markers | POSIX prefix match | Case-insensitive, `\` and `/`, drive roots, UNC; marker walk stops at the volume root. |
 | Config home | `~/.config/klauds` | `%APPDATA%\klauds` (overridable by `KLAUDS_HOME`). Hub stays `%USERPROFILE%\.claude`, accounts `%USERPROFILE%\.klauds\<name>`. |
 | Editor settings | `~/Library/Application Support/<Code…>/User` | `%APPDATA%\<Code…>\User`; Linux `~/.config/<Code…>/User`. |
@@ -74,6 +74,7 @@ Each phase ends with something mergeable; bash/Python keep working until step 7.
 - **S3** Ctrl+C, resize and exit-code behavior of `claude` under a Go parent with a Job Object (Windows Terminal, cmd, VS Code terminal).
 - **S4** Symlink availability without Developer Mode; junction behavior with Claude Code's own file watchers.
 - **S5** The OAuth usage endpoint Claude Code uses for `/usage`: path, headers, response shape, token scope (only needed for step 6).
+- **S6** What a running `claude` leaves in its config dir (lock / pid files) that `move`, `share-history` and `remove` can check for open sessions without `ps`; and what `claude auth logout` deletes on each OS.
 
 Output: a short findings section appended to this file; adjust the plan where an assumption fails.
 
@@ -107,11 +108,11 @@ Exit: Go router routes correctly on all three OSes, with exit codes and signals 
 
 Order, simple → risky:
 
-1. `version`, `list`, `which`, `run`, `login` / `logout` / `status`, `add`, `pin`
+1. `version`, `list`, `which`, `run`, `login` / `logout` / `status`, `add`, `pin`, `default` (show / set the `*` route; port `set_default_route` from `klauds_setup.py`)
 2. `record-usage`, `statusline`, `usage`, `overview`: **golden-file test of the `overview` JSON** against the Python output on the same state fixtures (the Swift app depends on it)
 3. `integrations`, `integrate`, `doctor`: port `jsonc` with its round-trip tests; add `pwsh`, the Windows shim and Windows editor paths
 4. `sync`, `init-shared`: settings merge semantics (dicts recurse, lists union, scalars overwrite) under table tests; backups before every write
-5. `share-history`, `import-history`, `move`
+5. `share-history`, `import-history`, `move`, `remove` (routes rewrite / `--route-to`, history merge into the hub, `auth logout`, dir and state to `backups/`; all behind the open-session gate)
 6. `setup`, `update`
 
 Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, all output through `cmd.OutOrStdout()` / `ErrOrStderr()`, fresh command tree per test, `--json` where it exists today. Exit codes: 0 / 1 / 2 (usage); the router forwards the child's code untouched.
@@ -134,7 +135,8 @@ Remove `bin/*` bash, `lib/*.py`, `lib/common.sh`, `install.sh` (replaced by `kla
 
 ### 8. Windows tray app
 
-Separate plan. Reads `klauds overview` like the Swift app; candidates: Go + systray, Wails, or .NET.
+Separate plan. Reads `klauds overview` like the Swift app; candidates: Go + systray, Wails, or .NET. Reuses the bot
+logo (`menubar/icon/klauds.svg`) and the usage-filled tray icon idea from the macOS app.
 
 ## Security notes
 
@@ -150,4 +152,5 @@ Separate plan. Reads `klauds overview` like the Swift app; candidates: Go + syst
 1. Windows ARM64 in the first release, or amd64 only?
 2. Shim on PATH as the Windows default, or opt-in with shell functions as default?
 3. Linux as a supported target from step 5, or "builds, untested"?
-4. Keep `default` (account = `~/.claude`) semantics identical on Windows?
+4. Keep the `default` account dir (account = `~/.claude`, `CLAUDE_CONFIG_DIR` unset) identical on Windows? (Not the
+   `klauds default` command, which only edits the `*` route and ports as is.)
