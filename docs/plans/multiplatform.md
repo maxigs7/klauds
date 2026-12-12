@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–3 done, phase 4 (port commands) in progress: group 1 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–2 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -152,6 +152,18 @@ As built (group 1):
   platform); a `make build` binary says `<VERSION>-dev`.
 - Difference kept: like bash, the real claude lookup skips only the klauds binary itself. A `claude` shim that is a
   copy (not a link) of klauds would re-route `klauds run` by cwd; phase 5 installs links or sets `KLAUDS_REAL_BIN`.
+
+As built (group 2):
+- `internal/usage`: `Record` (record-usage), `StatusLine` (the default line), `Builder.Build` (overview) and
+  `Render` (the `usage` dashboard). JSON numbers keep Python's int / float split (`Num`, `repr` formatting), so
+  `overview` is byte-identical to `klauds_overview.py` apart from `generated_at`; the Swift app reads it unchanged.
+- `internal/cli/usage_parity_test.go` (not Windows) compares `overview`, `usage` (plain, `--details`, `--json`,
+  filtered, unknown accounts), `record-usage` and `statusline` with bash / Python / jq on the same records,
+  including the 30-day cleanup. On the real config, `overview` and `usage` matched too.
+- Open sessions come from `session.Lister` (sessions/<pid>.json + start time) instead of `ps -E`; a `default`
+  account still reports `null`, as before.
+- No jq: `record-usage` and the default status line parse JSON in Go, so they work on Windows. `statusline`
+  records in-process (bash forked `klauds record-usage`). The default line also splits Windows paths on `\`.
 
 Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, all output through `cmd.OutOrStdout()` / `ErrOrStderr()`, fresh command tree per test, `--json` where it exists today. Exit codes: 0 / 1 / 2 (usage); the router forwards the child's code untouched.
 

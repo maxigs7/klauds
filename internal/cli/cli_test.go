@@ -21,6 +21,7 @@ type fixture struct {
 	execBin                              string
 	execArgs, execEnv                    []string
 	execCode                             int
+	stdin                                string
 }
 
 func homeVar() string {
@@ -111,6 +112,7 @@ func (f *fixture) run(t *testing.T, args ...string) (string, error) {
 	root := NewRootCmd(f.app())
 	root.SetOut(&out)
 	root.SetErr(&out)
+	root.SetIn(strings.NewReader(f.stdin))
 
 	err := execute(root, args)
 

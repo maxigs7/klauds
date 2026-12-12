@@ -11,7 +11,8 @@ ROOT="$(dirname "$(dirname "$SELF")")"
 # KLAUDS_GO_BIN points at it; unset (the default) keeps every command here.
 if [ -n "${KLAUDS_GO_BIN:-}" ] && [ -x "$KLAUDS_GO_BIN" ]; then
   case "${1:-}" in
-    version|-v|--version|list|ls|which|run|login|logout|status|add|default|pin) exec "$KLAUDS_GO_BIN" "$@" ;;
+    version|-v|--version|list|ls|which|run|login|logout|status|add|default|pin|\
+    overview|usage|record-usage|statusline) exec "$KLAUDS_GO_BIN" "$@" ;;
   esac
 fi
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/pathutil"
@@ -19,6 +20,9 @@ type App struct {
 	Self    string // the klauds executable, symlinks resolved
 	// Exec runs claude and returns its exit code (exec on Unix: does not return on success).
 	Exec func(bin string, args, env []string) int
+	// Now and Sessions pin the clock and the open-session count in tests; nil means the real ones.
+	Now      func() time.Time
+	Sessions func(configDir string) int
 }
 
 // ExitError carries a child's exit code (klauds run) or a usage error (2) to main.

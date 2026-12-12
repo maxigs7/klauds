@@ -28,6 +28,10 @@ func NewRootCmd(app *App) *cobra.Command {
 		newAddCmd(app),
 		newDefaultCmd(app),
 		newPinCmd(app),
+		newOverviewCmd(app),
+		newUsageCmd(app),
+		newRecordUsageCmd(app),
+		newStatuslineCmd(app),
 	)
 
 	return root

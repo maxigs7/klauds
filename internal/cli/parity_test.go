@@ -116,11 +116,25 @@ func expand(args []string, f *fixture) []string {
 func runBash(t *testing.T, bash, script string, f *fixture, extra map[string]string, args []string) (stdout, stderr string, code int) {
 	t.Helper()
 
+	return runBashIn(t, bash, script, f, extra, "", args)
+}
+
+// runBashIn runs bin/klauds in the fixture with stdin; extra overrides the base environment (PATH included).
+func runBashIn(t *testing.T, bash, script string, f *fixture, extra map[string]string, stdin string, args []string) (stdout, stderr string, code int) {
+	t.Helper()
+
 	cmd := exec.CommandContext(t.Context(), bash, append([]string{script}, args...)...) // #nosec G204 -- test fixture
 	cmd.Dir = f.cwd
-	cmd.Env = []string{"HOME=" + f.user, "KLAUDS_HOME=" + f.cfg, "PATH=/usr/bin:/bin"}
+	cmd.Stdin = strings.NewReader(stdin)
 
-	for k, v := range extra {
+	env := map[string]string{"HOME": f.user, "KLAUDS_HOME": f.cfg, "PATH": "/usr/bin:/bin"}
+	if tz, ok := os.LookupEnv("TZ"); ok {
+		env["TZ"] = tz // an empty TZ means UTC, not local
+	}
+
+	maps.Copy(env, extra)
+
+	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
 
