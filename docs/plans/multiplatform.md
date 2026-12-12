@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: draft, nothing implemented. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phase 0 done, phase 1 (scaffold) in progress. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 

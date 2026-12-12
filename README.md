@@ -357,7 +357,8 @@ Both never overwrite: identical files are skipped, differing ones are reported a
 | bash, `/usr/bin/python3` | the CLI as it ships today | `xcode-select --install` |
 | Swift toolchain | `menubar/` | Command Line Tools (same as above) |
 | ShellCheck | linting `bin/`, `lib/common.sh`, scripts | `brew install shellcheck` |
-| Go (stable) | the multiplatform port and its spikes (`spikes/`) | `brew install go` |
+| Go 1.26+ | the multiplatform port (`cmd/`, `internal/`) and its spikes (`spikes/`) | `brew install go` |
+| golangci-lint v2, GoReleaser, govulncheck, gosec | `make lint`, `make snapshot`, `make vuln`, gosec | `brew install golangci-lint goreleaser`, then `go install golang.org/x/vuln/cmd/govulncheck@latest` and `go install github.com/securego/gosec/v2/cmd/gosec@latest` |
 | Node.js, Bun | spike probes that reproduce how VS Code and Claude Code see the router and links | `brew install node oven-sh/bun/bun` |
 | actionlint | linting `.github/workflows/` | `brew install actionlint` |
 | gh | releases (`scripts/release.sh --publish`), reading CI runs | `brew install gh` |
@@ -389,7 +390,24 @@ parses (no `__pycache__` in the tree); there is no test suite yet.
 
 ### Multiplatform port (in progress)
 
-The plan is in [docs/plans/multiplatform.md](docs/plans/multiplatform.md). Phase 0 checks its assumptions with
+The plan is in [docs/plans/multiplatform.md](docs/plans/multiplatform.md). The Go module lives at the repo root
+(`cmd/klauds`, `internal/`) next to the bash/Python CLI, which stays the shipped one until the cutover. `make help`
+lists the targets:
+
+```bash
+make build      # build/klauds for this OS (version from VERSION + -dev)
+make test       # go test -race -shuffle=on ./...
+make lint       # go vet + golangci-lint (.golangci.yml)
+make fmt        # gofumpt + goimports via golangci-lint
+make vuln       # govulncheck
+make tidy       # fails if go mod tidy changes go.mod / go.sum
+make snapshot   # GoReleaser cross-build of every target into dist-go/, nothing published
+```
+
+CI runs the same in `.github/workflows/go-test.yml` (Linux, macOS, Windows × Go 1.26 and stable, plus the snapshot),
+`go-lint.yml` and `go-security.yml` (govulncheck, gosec).
+
+Phase 0 checks its assumptions with
 throwaway spikes in `spikes/phase0/` (findings in `spikes/phase0/static/FINDINGS.md`):
 
 ```bash

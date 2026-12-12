@@ -1,0 +1,33 @@
+name: go-security
+
+on:
+  push:
+    branches: [main, "plan/**"]
+    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
+  pull_request:
+    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: golang/govulncheck-action@v1
+        with:
+          go-version-file: go.mod
+
+  gosec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: securego/gosec@v2
+        with:
+          args: -exclude-dir=spikes ./...

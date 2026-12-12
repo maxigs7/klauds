@@ -1,0 +1,55 @@
+# Go port (docs/plans/multiplatform.md, phase 1). The bash/Python CLI has no tests here.
+name: go-test
+
+on:
+  push:
+    branches: [main, "plan/**"]
+    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
+  pull_request:
+    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, go ${{ matrix.go }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        go: ["1.26", stable]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+      - name: go mod tidy is clean
+        shell: bash
+        run: |
+          go mod verify
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+      - run: go build ./...
+      - run: go test -race -shuffle=on ./...
+
+  snapshot:
+    name: goreleaser snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean

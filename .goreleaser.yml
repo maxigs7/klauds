@@ -1,0 +1,43 @@
+# Snapshot only during the port (make snapshot). Releases still come from scripts/release.sh + release.yml.
+version: 2
+project_name: klauds
+dist: dist-go
+
+builds:
+  - id: klauds
+    main: ./cmd/klauds
+    binary: klauds
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w
+      - -X github.com/maxigs7/klauds/internal/version.Version={{ .Version }}
+      - -X github.com/maxigs7/klauds/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/maxigs7/klauds/internal/version.Date={{ .Date }}
+
+universal_binaries:
+  - id: klauds
+    replace: true
+
+archives:
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+checksum:
+  name_template: SHA256SUMS
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"
+
+release:
+  disable: true
+
+changelog:
+  disable: true
