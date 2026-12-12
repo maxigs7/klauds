@@ -415,7 +415,7 @@ PATH="$PWD/build:$PATH" command claude   # `command` skips the claude() shell fu
 ```
 
 Commands already ported to Go (`version`, `list`, `which`, `run`, `login`, `logout`, `status`, `add`, `pin`,
-`default`, `overview`, `usage`, `record-usage`, `statusline`, `integrations`, `integrate`, `doctor`) run in the Go binary when `KLAUDS_GO_BIN` points at it; unset, `bin/klauds` keeps them in bash. `go test`
+`default`, `overview`, `usage`, `record-usage`, `statusline`, `integrations`, `integrate`, `doctor`, `sync`, `init-shared`) run in the Go binary when `KLAUDS_GO_BIN` points at it; unset, `bin/klauds` keeps them in bash. `go test`
 runs both on shared fixtures and compares output, errors, exit codes and written files.
 
 ```bash

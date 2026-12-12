@@ -82,6 +82,9 @@ func (l Linker) LinkFile(target, link string) (Kind, error) {
 	return Copy, nil
 }
 
+// CopiesFiles reports whether LinkFile may fall back to a copy on this OS (Windows without symlink rights).
+func CopiesFiles() bool { return copyFallback }
+
 // IsLink reports whether path is a symlink or a junction (not what it points at).
 func IsLink(path string) bool {
 	st, err := os.Lstat(path)

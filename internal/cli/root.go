@@ -35,6 +35,8 @@ func NewRootCmd(app *App) *cobra.Command {
 		newIntegrationCmd(app, "integrations", "Hosts that launch claude (shells, editors), whether each routes through klauds-route"),
 		newIntegrationCmd(app, "integrate", "Wire a host to klauds-route (or unwire it with --remove)"),
 		newIntegrationCmd(app, "doctor", "Check the router and every host in use"),
+		newSyncCmd(app, "sync", "Share the hub's skills, CLAUDE.md, settings and MCP servers with every account"),
+		newSyncCmd(app, "init-shared", "Seed settings.shared.json with what all accounts agree on"),
 	)
 
 	return root

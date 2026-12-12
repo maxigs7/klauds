@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–3 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–4 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -185,6 +185,24 @@ As built (group 3):
   `%LOCALAPPDATA%\Programs` (Windows), `$XDG_CONFIG_HOME` + launcher on PATH (Linux).
 - Not done: cmd `doskey` AutoRun (the shim covers cmd). The shim and Windows profiles are unit-tested with a fake
   PATH store; a real Windows run of `klauds integrate shim` is still to do.
+
+As built (group 4):
+- `internal/hubsync` ports `sync` and `init-shared` from `claude_sync.py`: links to the hub's skills, agents,
+  commands and output styles, the CLAUDE.md import (and dropping imports the hub already makes), `ide/` and a
+  fresh account's history pointed at the hub, settings merged with the state in `state/<account>.json`, MCP servers
+  through `claude mcp`. Same messages, backups (`backups/<stamp>/<account>/`) and state files.
+- `internal/ojson` keeps JSON key order and Python's equality (`1 == 1.0 == true`, objects unordered), so a
+  rewritten `settings.json` is byte-identical to the Python one. `MergeInto`, `Subtract`, `RemoveFrom` and
+  `Common` have table tests and a parity test that runs 324 cases through the Python functions.
+- `internal/cli/sync_parity_test.go` (not Windows) runs 14 steps (dry run, one account, all, again, after
+  unsharing, `init-shared` with and without `--force`, argparse errors) through bin/klauds kept in Python and
+  dispatched to Go, with and without a `default` account, and compares output, exit codes, every file and link,
+  the `claude mcp` calls and the backups. On the real config both dry runs match.
+- Windows: directories link as junctions; a hub file links as a symlink where allowed, else as a copy that later
+  syncs refresh and remove like a link (state keeps it as managed). The CLAUDE.md import stays
+  `@~/.claude/CLAUDE.md`. `internal/hubsync` tests run on every OS without Python.
+- Differences kept small: argparse `-h` prints cobra's help; `settings.json` and the state files keep their mode
+  (Python rewrote them 0644) and new ones are 0600.
 
 Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, all output through `cmd.OutOrStdout()` / `ErrOrStderr()`, fresh command tree per test, `--json` where it exists today. Exit codes: 0 / 1 / 2 (usage); the router forwards the child's code untouched.
 
