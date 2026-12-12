@@ -7,7 +7,7 @@ PKG      := github.com/maxigs7/klauds/internal/version
 LDFLAGS  := -s -w -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
 OUT      := build
 
-.PHONY: help build test cover lint fmt vuln tidy snapshot clean
+.PHONY: help build router test integration cover lint fmt vuln tidy snapshot clean
 
 ## help: list targets
 help:
@@ -17,9 +17,18 @@ help:
 build:
 	$(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(OUT)/ ./cmd/klauds
 
+## router: build/klauds plus build/klauds-route and build/claude links (the router under its two names)
+router: build
+	ln -sf klauds $(OUT)/klauds-route
+	ln -sf klauds $(OUT)/claude
+
 ## test: unit tests with the race detector, shuffled
 test:
 	$(GO) test -race -shuffle=on ./...
+
+## integration: build the binary and run it as router against a stub claude
+integration:
+	$(GO) test -race -tags integration -run Integration ./cmd/...
 
 ## cover: tests with a coverage profile in build/coverage.out
 cover:

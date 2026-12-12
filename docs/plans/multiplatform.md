@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phase 0 done, phase 1 (scaffold) in progress. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0 and 1 done, phase 2 (config, routing, router) in progress. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -94,9 +94,20 @@ Exit: empty binary builds and CI is green on three OSes.
 - `config`, `pathutil`, `route` resolution with table-driven tests (named subtests) covering Windows paths.
 - **Parity tests:** fixtures of `accounts` / `routes` / markers run through `ca_resolve` (bash) and Go, outputs compared (macOS/Linux CI).
 - Router launch per OS; integration tests behind `//go:build integration` with a stub `claude` that echoes argv, env and cwd.
-- macOS opt-in: `KLAUDS_ROUTER=go` or a manual relink to try the Go router.
+- macOS opt-in: `make router` builds `build/klauds-route` and `build/claude`; put `build/` first on `PATH` in one
+  shell to try it. No switch in the bash tree.
 
 Exit: Go router routes correctly on all three OSes, with exit codes and signals verified (S3).
+
+As built:
+- Same contract, precedence, error texts and `route.log` line as `bin/klauds-route`; the config dir of a new account
+  is created `0700` (bash: umask).
+- Loop guard: refuse when the real binary is this executable, or when `KLAUDS_ROUTE_HOP` (the binary the previous
+  router launched) is this executable. Replaces the spike's depth counter, which nested sessions would trip.
+- `accounts` / `routes` fields may be double-quoted, for Windows paths with spaces; bash never wrote quotes.
+- Windows looks only for `claude.exe` on `PATH` (no `.cmd`: it would need a shell).
+- Intentional difference: a `/` route matches everything in Go; in bash it never matches (`"$dir/"` vs `//*`).
+  Not covered by the parity fixtures.
 
 ### 3. Platform layer
 

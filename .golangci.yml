@@ -5,6 +5,7 @@ run:
   timeout: 5m
   # Include test files
   tests: true
+  build-tags: [integration]
 
 issues:
   max-issues-per-linter: 0 # 0 = unlimited (we want ALL issues)
@@ -102,6 +103,10 @@ linters:
     - zerologlint # zerolog usage — only for zerolog users
 
   exclusions:
+    rules:
+      # Tests repeat literals in tables, launch the binaries they test and read fixture paths on purpose.
+      - path: _test\.go
+        linters: [goconst, gosec, gocyclo, funlen, dupl]
     paths:
       - vendor$
       - third_party$

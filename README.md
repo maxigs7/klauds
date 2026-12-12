@@ -402,6 +402,16 @@ make fmt        # gofumpt + goimports via golangci-lint
 make vuln       # govulncheck
 make tidy       # fails if go mod tidy changes go.mod / go.sum
 make snapshot   # GoReleaser cross-build of every target into dist-go/, nothing published
+make router     # build/klauds plus build/klauds-route and build/claude (the router names)
+make integration  # run the built binary as router against a stub claude
+```
+
+The Go router reads the same `accounts`, `routes` and markers as the bash one, and `go test` compares the two
+resolvers on shared fixtures (macOS and Linux). To try it in one shell only:
+
+```bash
+make router
+PATH="$PWD/build:$PATH" command claude   # `command` skips the claude() shell function klauds installs
 ```
 
 CI runs the same in `.github/workflows/go-test.yml` (Linux, macOS, Windows × Go 1.26 and stable, plus the snapshot),
