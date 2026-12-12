@@ -98,6 +98,12 @@ func SetDefaultRoute(p Paths, account string) error {
 	return writeAtomic(p.Routes(), []byte(strings.Join(lines, "\n")+"\n"))
 }
 
+// AppendLine adds line to a klauds config file, starting a new file with header (AccountsHeader, RoutesHeader).
+func AppendLine(path, line, header string) error { return appendLine(path, line, header) }
+
+// WriteAtomic replaces path via a temp file in the same dir, keeping an existing file's permissions.
+func WriteAtomic(path string, data []byte) error { return writeAtomic(path, data) }
+
 // appendLine adds line to path, starting a new file with header and never gluing onto an unterminated last line.
 func appendLine(path, line, header string) error {
 	text := header

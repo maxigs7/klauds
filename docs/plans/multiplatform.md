@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–5 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–4 done (every command but `update` ported; `update` moved to phase 5). Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -137,7 +137,7 @@ Order, simple → risky:
 3. `integrations`, `integrate`, `doctor`: port `jsonc` with its round-trip tests; add `pwsh`, the Windows shim and Windows editor paths
 4. `sync`, `init-shared`: settings merge semantics (dicts recurse, lists union, scalars overwrite) under table tests; backups before every write
 5. `share-history`, `import-history`, `move`, `remove` (routes rewrite / `--route-to`, history merge into the hub, `auth logout`, dir and state to `backups/`; all behind the open-session gate)
-6. `setup`, `update`
+6. `setup` (`update` moved to phase 5: it installs release archives, which phase 5 defines)
 
 As built (group 1):
 - `bin/klauds` hands the group 1 commands to `$KLAUDS_GO_BIN` when it is set and executable; unset keeps bash.
@@ -222,6 +222,20 @@ As built (group 5):
   backups. `internal/hubsync` tests the same paths on every OS without Python. On the real config the dry runs of
   all four commands match.
 
+As built (group 6):
+- `internal/setup` ports `klauds_setup.py`: the same eight steps, prompts, defaults and notes. Hosts come from
+  `integration.All`, and the steps that call klauds (`move`, `init-shared`, `sync`, `login`, `doctor`) run
+  `$KLAUDS_BIN` (bin/klauds while it dispatches), else the Go binary itself. bin/klauds now hands `setup` to Go too.
+- Same refusals: argparse's usage errors (exit 2) and "run it in a terminal (or with --yes)" without a terminal
+  (exit 1). End of input or Ctrl+C prints the resume note and exits 130. The `~/.local/bin` PATH note is skipped
+  on Windows; `install.ps1` adds PATH there (phase 5).
+- `internal/cli/setup_parity_test.go` (not Windows) runs argument errors, the terminal check and two `--yes` runs
+  on a fresh and an existing config through bin/klauds kept in Python and dispatched to Go, and compares output,
+  exit codes, every file and link, and the backups. Python only answers questions in a terminal, so
+  `internal/setup` tests the interactive answers (new accounts, routes, moving the `~/.claude` login, sign-in, end
+  of input) on every OS, and checks `shlex.split` and the name suggestion against Python's results.
+- `update` stays in bash until phase 5, which rewrites it against the GoReleaser archives and `SHA256SUMS`.
+
 Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, all output through `cmd.OutOrStdout()` / `ErrOrStderr()`, fresh command tree per test, `--json` where it exists today. Exit codes: 0 / 1 / 2 (usage); the router forwards the child's code untouched.
 
 ### 5. Distribution
@@ -229,6 +243,9 @@ Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, a
 - GoReleaser publishes `klauds_<os>_<arch>` archives + `SHA256SUMS`; `klauds-install.sh` picks the darwin/linux archive, new `install.ps1` the Windows zip (verifies checksum, installs to `%LOCALAPPDATA%\Klauds`, creates router hardlinks and shims, adds PATH, runs `klauds setup`).
 - `menubar/package.sh` embeds the darwin universal Go binary instead of the bash/Python tree; `KlaudsCLI.swift` keeps `~/.local/bin/klauds`.
 - `release.yml`: GoReleaser job (ubuntu) + existing macOS job for the DMG.
+- `klauds update` (moved from phase 4): reads the latest release, compares versions, downloads the archive for this
+  OS / arch, checks it against `SHA256SUMS` and replaces the binary in place (Windows: rename the running exe aside
+  first). The Klauds.app update stays macOS-only. `--check` only reports.
 - macOS no longer needs the Command Line Tools.
 
 ### 6. Usage without a terminal session (optional)

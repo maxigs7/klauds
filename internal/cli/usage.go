@@ -108,13 +108,8 @@ func parseUsageArgs(args []string) (usageOpts, error) {
 
 func isTerminal(w io.Writer) bool {
 	f, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
 
-	st, err := f.Stat()
-
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+	return ok && isTTY(f)
 }
 
 func newUsageCmd(app *App) *cobra.Command {
