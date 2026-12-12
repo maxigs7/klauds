@@ -28,6 +28,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: securego/gosec@v2
+      - uses: securego/gosec@v2.30.0
         with:
           args: -exclude-dir=spikes ./...
