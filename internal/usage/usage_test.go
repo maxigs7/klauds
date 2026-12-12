@@ -98,7 +98,9 @@ func TestRecordAndBuild(t *testing.T) {
 		t.Fatalf("AccountFor default = %v %v", a, ok)
 	}
 
-	in := `{"session_id":"s","workspace":{"current_dir":"` + home + `"},"cost":{"total_cost_usd":0.5},` +
+	homeJSON, _ := json.Marshal(home)
+
+	in := `{"session_id":"s","workspace":{"current_dir":` + string(homeJSON) + `},"cost":{"total_cost_usd":0.5},` +
 		`"rate_limits":{"five_hour":{"used_percentage":90,"resets_at":` + itoa(now.Unix()+600) + `}}}`
 	if err := Record(p, "work", []byte(in), now.Add(-time.Minute)); err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -90,9 +91,9 @@ func totalsLine(t Totals) string {
 		tokens(t.InputTokens.Add(t.OutputTokens)), t.CostUSD.F, t.LinesAdded, t.LinesRemoved)
 }
 
-// shortPath replaces the user's home with ~.
+// shortPath replaces the user's home with ~ (also before a '\' on Windows).
 func shortPath(p, home string) string {
-	if home != "" && (p == home || strings.HasPrefix(p, home+"/")) {
+	if home != "" && (p == home || strings.HasPrefix(p, home+"/") || strings.HasPrefix(p, home+string(filepath.Separator))) {
 		return "~" + p[len(home):]
 	}
 
