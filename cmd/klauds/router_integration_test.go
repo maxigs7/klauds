@@ -6,15 +6,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The test binary doubles as a fake claude: copied to real/claude and run with KLAUDS_TEST_STUB=1, it prints what
@@ -35,6 +38,10 @@ type stubReport struct {
 }
 
 func stub() {
+	if os.Getenv("STUB_MODE") == "ctrl" {
+		stubWaitInterrupt()
+	}
+
 	cwd, _ := os.Getwd()
 	if r, err := filepath.EvalSymlinks(cwd); err == nil {
 		cwd = r
@@ -246,4 +253,21 @@ func TestRouterIntegration(t *testing.T) {
 			t.Errorf("code %d\n%s", code, out)
 		}
 	})
+}
+
+// stubWaitInterrupt writes its pid to $STUB_PIDFILE, then exits 130 on Ctrl+C / Ctrl+Break, or 124 after 20 s.
+func stubWaitInterrupt() {
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt)
+
+	_ = os.WriteFile(os.Getenv("STUB_PIDFILE"), []byte(strconv.Itoa(os.Getpid())), 0o600)
+
+	select {
+	case <-sigs:
+		fmt.Println("got-signal")
+		os.Exit(130)
+	case <-time.After(20 * time.Second):
+		fmt.Println("no-signal")
+		os.Exit(124)
+	}
 }
