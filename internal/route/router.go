@@ -82,7 +82,7 @@ func Plan(p Proc) (Launch, error) {
 
 	accounts, err := config.LoadAccounts(paths)
 	if errors.Is(err, config.ErrNoAccounts) {
-		return Launch{}, fmt.Errorf("missing %s (run install.sh)", paths.Accounts())
+		return Launch{}, fmt.Errorf("missing %s (run `klauds setup`)", paths.Accounts())
 	}
 
 	if err != nil {

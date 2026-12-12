@@ -52,22 +52,36 @@ Resolution order:
 
 ## Install
 
-macOS only; klauds needs `/usr/bin/python3`, which comes with the Command Line Tools (`xcode-select --install`).
+A release is a single binary for macOS (universal), Linux and Windows (amd64, arm64); it needs nothing else.
 
-**From a release** (recommended):
+**macOS, Linux** (recommended):
 
 ```bash
 curl -fsSL https://github.com/maxigs7/klauds/releases/latest/download/klauds-install.sh | bash
 ```
 
-It downloads `klauds.tar.gz`, checks it against `SHA256SUMS`, installs it in
-`~/Library/Application Support/Klauds/klauds`, links `klauds` and `klauds-route` into `~/.local/bin` and starts
-`klauds setup`. `KLAUDS_VERSION=v0.1.0` pins a release; `KLAUDS_NO_SETUP=1` skips the wizard. Update with:
+It downloads `klauds_<os>_<arch>.tar.gz`, checks it against `SHA256SUMS`, installs it in
+`~/Library/Application Support/Klauds/klauds` (Linux: `~/.local/share/klauds`), links `klauds` and `klauds-route`
+into `~/.local/bin` and starts `klauds setup`. `KLAUDS_VERSION=v0.3.0` pins a release; `KLAUDS_NO_SETUP=1` skips
+the wizard.
+
+**Windows** (PowerShell):
+
+```powershell
+irm https://github.com/maxigs7/klauds/releases/latest/download/install.ps1 | iex
+```
+
+It downloads `klauds_windows_<arch>.zip`, checks it, puts `klauds.exe` and its router `klauds-route.exe` (a
+hardlink) in `%LOCALAPPDATA%\Klauds\bin`, adds that folder to your user PATH and starts `klauds setup`, which offers
+the `claude.exe` shim (`klauds integrate shim`) so every shell routes `claude`.
+
+Update with:
 
 ```bash
 klauds update            # latest release; --check only reports
 ```
 
+`klauds update` runs the new release's installer (checked against its `SHA256SUMS`) for the install folder.
 The menu bar app is **Klauds.dmg** on the same release page; it carries the same CLI and shares that folder.
 `klauds update` also replaces `Klauds.app` (in `~/Applications` or `/Applications`, or `KLAUDS_APP`) when the
 release is newer, and restarts it if it was running. The app checks for a new release every 6 hours and offers
@@ -216,8 +230,8 @@ has drawn the status line since its last reset. Open sessions are found with `ps
 `package.sh` builds a universal (Apple silicon + Intel) app and wraps it in a DMG (releases ship it, see
 [Releasing](#releasing)). The app carries the klauds CLI in
 `Contents/Resources/klauds`: on a Mac without `~/.local/bin/klauds`, the panel offers to install it, which copies it to
-`~/Library/Application Support/Klauds/klauds` and runs its `install.sh` (links into `~/.local/bin`, seeds
-`~/.config/klauds`). A newer app updates that copy by itself, but never replaces a newer release that
+`~/Library/Application Support/Klauds/klauds` and links `klauds` and `klauds-route` into `~/.local/bin`, as
+`klauds-install.sh` does. A newer app updates that copy by itself, but never replaces a newer release that
 `klauds update` installed. A `klauds` that resolves anywhere else, such as a git checkout, is never touched.
 Right after installing it, the app opens `klauds setup` in a terminal (it is also under **Setup…** in the panel).
 
@@ -238,7 +252,7 @@ The version comes from `VERSION`.
 #### Releasing
 
 ```bash
-scripts/release.sh                 # dist/: klauds.tar.gz, Klauds.dmg, klauds-install.sh, SHA256SUMS
+scripts/release.sh                 # dist/: klauds_<os>_<arch> archives, Klauds.dmg, both installers, SHA256SUMS
 scripts/release.sh --cli-only      # same without the app (no Swift toolchain needed)
 ```
 
@@ -246,13 +260,16 @@ Asset names are fixed, so `releases/latest/download/<name>` always points at the
 bump `VERSION`, commit, then push a matching tag:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
 
-`.github/workflows/release.yml` checks the tag against `VERSION`, builds the assets on macOS and creates the
-GitHub release (`scripts/release.sh --publish`). Without signing secrets the app is ad-hoc signed and the release
+`.github/workflows/release.yml` checks the tag against `VERSION`, builds the assets on macOS (GoReleaser
+cross-compiles the binaries, Xcode builds the app) and creates the GitHub release (`scripts/release.sh --publish`).
+Without a tag, `scripts/release.sh` builds a GoReleaser snapshot. Without signing secrets the app is ad-hoc signed and the release
 notes say so; the secrets for Developer ID signing and notarization are listed at the top of the workflow.
-A local `KLAUDS_BASE_URL=file://$PWD/dist bash dist/klauds-install.sh` tests the installer against a build.
+A local `KLAUDS_BASE_URL=file://$PWD/dist bash dist/klauds-install.sh` tests the installer against a build (add
+`HOME=<scratch>` to keep it off your own setup); `make integration` installs, reinstalls and updates a local release
+with this OS's installer.
 
 ## Shared config
 
@@ -354,7 +371,7 @@ Both never overwrite: identical files are skipped, differing ones are reported a
 
 | Tool | For | Install (macOS) |
 |---|---|---|
-| bash, `/usr/bin/python3` | the CLI as it ships today | `xcode-select --install` |
+| bash, `/usr/bin/python3` | the bash CLI in `bin/` and `lib/` (releases ship the Go binary) | `xcode-select --install` |
 | Swift toolchain | `menubar/` | Command Line Tools (same as above) |
 | ShellCheck | linting `bin/`, `lib/common.sh`, scripts | `brew install shellcheck` |
 | Go 1.26+ | the multiplatform port (`cmd/`, `internal/`) and its spikes (`spikes/`) | `brew install go` |
@@ -415,7 +432,7 @@ PATH="$PWD/build:$PATH" command claude   # `command` skips the claude() shell fu
 ```
 
 Commands already ported to Go (`version`, `list`, `which`, `run`, `login`, `logout`, `status`, `add`, `pin`,
-`default`, `overview`, `usage`, `record-usage`, `statusline`, `integrations`, `integrate`, `doctor`, `sync`, `init-shared`, `share-history`, `import-history`, `move`, `remove`, `setup`) run in the Go binary when `KLAUDS_GO_BIN` points at it; unset, `bin/klauds` keeps them in bash. `go test`
+`default`, `overview`, `usage`, `record-usage`, `statusline`, `integrations`, `integrate`, `doctor`, `sync`, `init-shared`, `share-history`, `import-history`, `move`, `remove`, `setup`, `update`) run in the Go binary when `KLAUDS_GO_BIN` points at it; unset, `bin/klauds` keeps them in bash. `go test`
 runs both on shared fixtures and compares output, errors, exit codes and written files.
 
 ```bash

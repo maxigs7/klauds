@@ -413,7 +413,7 @@ func TestMissingConfigAndUsage(t *testing.T) {
 	f := newFixture(t)
 	f.env["KLAUDS_HOME"] = filepath.Join(f.root, "none")
 
-	if _, err := f.run(t, "list"); err == nil || !strings.Contains(err.Error(), "run install.sh") {
+	if _, err := f.run(t, "list"); err == nil || !strings.Contains(err.Error(), "run `klauds setup`") {
 		t.Errorf("list without accounts: %v", err)
 	}
 

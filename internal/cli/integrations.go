@@ -28,7 +28,7 @@ func (a *App) integrationEnv(p config.Paths) (integration.Env, string) {
 	}
 
 	name := "klauds-route"
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == goosWindows {
 		name += ".exe"
 	}
 

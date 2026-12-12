@@ -4,9 +4,9 @@ name: go-test
 on:
   push:
     branches: [main, "plan/**"]
-    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
+    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, "scripts/**", .github/workflows/go-*.yml]
   pull_request:
-    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
+    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, "scripts/**", .github/workflows/go-*.yml]
   workflow_dispatch:
 
 permissions:

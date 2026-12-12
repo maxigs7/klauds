@@ -57,7 +57,7 @@ func (a *App) accounts() (config.Paths, []config.Account, error) {
 
 	accts, err := config.LoadAccounts(p)
 	if errors.Is(err, config.ErrNoAccounts) {
-		return p, nil, fmt.Errorf("missing %s (run install.sh)", p.Accounts())
+		return p, nil, fmt.Errorf("missing %s (run `klauds setup`)", p.Accounts())
 	}
 
 	return p, accts, err

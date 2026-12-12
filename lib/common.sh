@@ -24,7 +24,7 @@ ca_canon() {
 }
 
 ca_require_config() {
-  [ -f "$CA_ACCOUNTS_FILE" ] || ca_die "missing $CA_ACCOUNTS_FILE (run install.sh)"
+  [ -f "$CA_ACCOUNTS_FILE" ] || ca_die "missing $CA_ACCOUNTS_FILE (run \`klauds setup\`)"
 }
 
 # Prints "default" or the absolute config dir for an account; non-zero if unknown.

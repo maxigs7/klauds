@@ -1,4 +1,5 @@
-# Snapshot only during the port (make snapshot). Releases still come from scripts/release.sh + release.yml.
+# Release builds: scripts/release.sh runs `goreleaser release --skip=publish` (snapshot unless --publish) and
+# publishes dist/ itself, together with Klauds.dmg, the installers and one SHA256SUMS.
 version: 2
 project_name: klauds
 dist: dist-go
@@ -23,15 +24,18 @@ universal_binaries:
   - id: klauds
     replace: true
 
+# Fixed names (no version) so .../releases/latest/download/<name> works: klauds_darwin_all.tar.gz,
+# klauds_linux_amd64.tar.gz, klauds_windows_arm64.zip, ...
 archives:
-  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+  - name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
     format_overrides:
       - goos: windows
         formats: [zip]
+    files: [README.md, LICENSE, VERSION]
 
 checksum:
-  name_template: SHA256SUMS
+  disable: true
 
 snapshot:
   version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"

@@ -247,6 +247,7 @@ case "$cmd" in
     ;;
 
   update)
+    if [ -n "${KLAUDS_GO_BIN:-}" ] && [ -x "$KLAUDS_GO_BIN" ]; then exec "$KLAUDS_GO_BIN" update "$@"; fi
     # Only a release install (klauds-install.sh, or the menu bar app) updates itself; a git checkout
     # or any other copy is updated where it lives.
     managed="${KLAUDS_INSTALL_DIR:-$HOME/Library/Application Support/Klauds/klauds}"

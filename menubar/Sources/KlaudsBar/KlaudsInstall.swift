@@ -1,7 +1,8 @@
 import Foundation
 
-/// The klauds CLI shipped inside the app (Resources/klauds). It is copied to Application Support and
-/// linked into ~/.local/bin by its own install.sh, so it keeps working wherever the app lives.
+/// The klauds CLI shipped inside the app (Resources/klauds: bin/klauds and its router link bin/klauds-route). It is
+/// copied to Application Support and linked into ~/.local/bin, as klauds-install.sh does, so it keeps working
+/// wherever the app lives.
 /// A klauds that resolves anywhere else (e.g. a git checkout) belongs to the user and is never touched.
 enum KlaudsInstall {
     enum State: Equatable {
@@ -13,7 +14,7 @@ enum KlaudsInstall {
 
     static var bundled: URL? {
         guard let url = Bundle.main.resourceURL?.appending(path: "klauds"),
-              FileManager.default.fileExists(atPath: url.appending(path: "install.sh").path) else { return nil }
+              FileManager.default.isExecutableFile(atPath: url.appending(path: "bin/klauds").path) else { return nil }
         return url
     }
 
@@ -49,7 +50,14 @@ enum KlaudsInstall {
         try fm.copyItem(at: bundled, to: managed)
         // A downloaded app passes its quarantine flag on to copies; the scripts run from a terminal.
         _ = try await KlaudsCLI.exec("/usr/bin/xattr", ["-dr", "com.apple.quarantine", managed.path])
-        return try await KlaudsCLI.exec("/bin/bash", [managed.appending(path: "install.sh").path])
+        let binDir = URL(fileURLWithPath: KlaudsCLI.executable).deletingLastPathComponent()
+        try fm.createDirectory(at: binDir, withIntermediateDirectories: true)
+        for name in ["klauds", "klauds-route"] {
+            let link = binDir.appending(path: name)
+            try? fm.removeItem(at: link)
+            try fm.createSymbolicLink(at: link, withDestinationURL: managed.appending(path: "bin/\(name)"))
+        }
+        return KlaudsCLI.Output(status: 0, text: "installed klauds in \(managed.path), linked into \(binDir.path)")
     }
 
     private static func read(_ dir: URL, _ name: String) -> String? {

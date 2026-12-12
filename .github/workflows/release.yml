@@ -1,5 +1,6 @@
-# Push a tag that matches VERSION (git tag v0.2.0 && git push origin v0.2.0) to publish a release:
-# klauds.tar.gz, Klauds.dmg, klauds-install.sh and SHA256SUMS (see scripts/release.sh).
+# Push a tag that matches VERSION (git tag v0.3.0 && git push origin v0.3.0) to publish a release: the Go binary
+# for each OS (GoReleaser archives), Klauds.dmg, klauds-install.sh, install.ps1 and SHA256SUMS (see scripts/release.sh).
+# One macOS job builds everything (Go cross-compiles; the app needs Xcode), so one SHA256SUMS covers all assets.
 #
 # Optional Developer ID signing + notarization (otherwise the app is ad-hoc signed). Repository secrets:
 #   DEVELOPER_ID_P12_BASE64   base64 of the exported "Developer ID Application" certificate (.p12)
@@ -19,7 +20,16 @@ jobs:
   release:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # GoReleaser reads the tag
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          install-only: true
 
       - name: Tag matches VERSION
         run: |

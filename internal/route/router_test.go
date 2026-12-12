@@ -213,7 +213,7 @@ func TestPlanErrors(t *testing.T) {
 		{"previous router launched us", f.proc(nil, hopVar+"="+f.self), ErrRecursion, ""},
 		{"unknown account", f.proc(nil, "KLAUDS_ACCOUNT=ghost"), nil, "unknown account 'ghost'"},
 		{"no route", noRoutes.proc(nil), nil, "no account for"},
-		{"no accounts file", noAccounts.proc(nil), nil, "run install.sh"},
+		{"no accounts file", noAccounts.proc(nil), nil, "run `klauds setup`"},
 		{"claude not on PATH", Proc{Args: nil, Environ: []string{"KLAUDS_HOME=" + f.home, "HOME=" + f.user, "USERPROFILE=" + f.user, "PATH="}, Self: f.self, Cwd: f.user}, nil, "not found on PATH"},
 	}
 

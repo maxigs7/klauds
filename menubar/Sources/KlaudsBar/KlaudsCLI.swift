@@ -13,7 +13,7 @@ enum KlaudsCLI {
 
         var errorDescription: String? {
             switch self {
-            case .missing(let path): "klauds not found at \(path) (run install.sh)"
+            case .missing(let path): "klauds not found at \(path) (run klauds-install.sh)"
             case .failed(let text): text
             }
         }
@@ -22,7 +22,7 @@ enum KlaudsCLI {
     static let home = FileManager.default.homeDirectoryForCurrentUser.path
     static let executable = "\(home)/.local/bin/klauds"
 
-    /// A GUI app starts with launchd's minimal PATH; klauds needs claude, jq and python3.
+    /// A GUI app starts with launchd's minimal PATH; klauds needs claude.
     /// Session variables of a parent Claude process are dropped so they never leak into an account.
     static var environment: [String: String] {
         var env = ProcessInfo.processInfo.environment.filter { key, _ in

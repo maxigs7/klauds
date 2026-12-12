@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–4 done (every command but `update` ported; `update` moved to phase 5). Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–5 done: releases ship the Go binary for macOS, Linux and Windows (from 0.3.0). Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -247,6 +247,34 @@ Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, a
   OS / arch, checks it against `SHA256SUMS` and replaces the binary in place (Windows: rename the running exe aside
   first). The Klauds.app update stays macOS-only. `--check` only reports.
 - macOS no longer needs the Command Line Tools.
+
+As built (phase 5):
+- Releases are Go only (`VERSION` 0.3.0): `klauds_darwin_all.tar.gz` (universal), `klauds_linux_{amd64,arm64}.tar.gz`,
+  `klauds_windows_{amd64,arm64}.zip` (binary, README, LICENSE, VERSION), `Klauds.dmg`, `klauds-install.sh`,
+  `install.ps1` and one `SHA256SUMS`. Names carry no version, so `releases/latest/download/<name>` keeps working.
+- One macOS job builds it all (`scripts/release.sh`: GoReleaser cross-compiles, Xcode builds the app), instead
+  of an extra ubuntu job, so a single `SHA256SUMS` covers the DMG too. Without a tag it is a GoReleaser snapshot.
+- Install layout, the same on every OS: `<install dir>/bin/klauds` plus `klauds-route` (a symlink; a hardlink on
+  Windows), with README, LICENSE and VERSION next to `bin/`. The macOS install dir stays
+  `~/Library/Application Support/Klauds/klauds`, so links and hosts wired by 0.2.x keep their paths, and an old app
+  reads the new VERSION and leaves the newer install alone. Linux: `${XDG_DATA_HOME:-~/.local/share}/klauds`.
+  `~/.local/bin/{klauds,klauds-route}` link to it. Accounts and routes are no longer seeded: `klauds setup` writes
+  them, and a missing accounts file now says "run `klauds setup`".
+- `install.ps1` (Windows PowerShell 5.1 and 7): `%LOCALAPPDATA%\Klauds\bin`, renames a running exe aside
+  (`*.old`, removed on the next run), relinks the `claude.exe` shim if there is one, adds `bin` to the user PATH as
+  REG_EXPAND_SZ and broadcasts the change (`KLAUDS_NO_PATH=1` skips it), errors with `throw` so `irm | iex` keeps
+  the shell open.
+- `klauds update` (`internal/selfupdate`): same checks and lines as the bash one (only a release install updates;
+  Klauds.app in `~/Applications`, `/Applications` or `KLAUDS_APP` on macOS), then it downloads the release's
+  installer, checks it against `SHA256SUMS` and runs it with `KLAUDS_NO_SETUP=1` for the install folder, instead of
+  replacing the binary itself: one install path for first install, update and the app. 0.2.x's bash `update` and
+  app updater run the new `klauds-install.sh` the same way, which moves them to the Go binary.
+- Klauds.app embeds the universal binary (signed with the app's identity, hardened runtime for notarization) in
+  `Resources/klauds` and links `~/.local/bin` itself; it no longer runs `install.sh`.
+- Tests: `internal/selfupdate` (fake GitHub API: versions, app, refusals, tampered checksum) on every OS;
+  `cmd/klauds/install_integration_test.go` builds a local release, installs it twice with this OS's installer and
+  has the installed binary update itself (on Windows while `klauds.exe` runs). A full snapshot release installed
+  into a scratch home on macOS gave the universal binary, the links and the app.
 
 ### 6. Usage without a terminal session (optional)
 
