@@ -55,6 +55,18 @@ func PathsFromEnv(getenv func(string) string) (Paths, error) {
 	return Paths{Home: pathutil.Expand(home, userHome), UserHome: userHome}, nil
 }
 
+// Hub is the shared ~/.claude dir: Claude Code's default config dir, and the config dir of a "default" account.
+func (p Paths) Hub() string { return filepath.Join(p.UserHome, ".claude") }
+
+// ConfigDir is the dir Claude Code uses for an account: its own dir, or the hub for a "default" account.
+func (p Paths) ConfigDir(a Account) string {
+	if a.IsDefault() {
+		return p.Hub()
+	}
+
+	return a.Dir
+}
+
 // Account is one line of the accounts file.
 type Account struct {
 	Name string

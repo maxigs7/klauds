@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0 and 1 done, phase 2 (config, routing, router) in progress. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–2 done, phase 3 (platform layer) in progress. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -112,6 +112,19 @@ As built:
 ### 3. Platform layer
 
 `fslink`, `credential`, `session` liveness, per-OS paths. Interfaces live where they are consumed (`sync` declares the `Linker` it needs). Fakes for tests, `t.TempDir()` for real FS tests on each OS.
+
+As built:
+- `session`: reads `<config dir>/sessions/*.json`; a session is live when its pid runs and the process start time
+  matches `procStart` (±2 s; `ps -o lstart` format in UTC). Start time from `sysctl kern.proc.pid` (macOS),
+  `/proc/<pid>/stat` + `btime` (Linux), `GetProcessTimes` (Windows). An unknown `procStart` format falls back to
+  the pid alone (Windows' format is a phase 0 residual). No `ps` subprocess.
+- `credential`: `KeychainService` (`Claude Code-credentials` for the hub, else `-<sha256(dir)[:8]>`, checked
+  against real items), `Lookup` asks `security find-generic-password` without `-w` (no secret read), then
+  `.credentials.json`. Windows reports `unknown` until the Credential Manager target name is known.
+- `fslink`: `LinkDir` = symlink on Unix, native junction on Windows (reparse point via `DeviceIoControl`, no
+  `mklink` subprocess); `LinkFile` = symlink, or an atomic copy on Windows when symlinks are not allowed;
+  `Remove` refuses anything that is not a link.
+- `config`: `Paths.Hub()` and `Paths.ConfigDir(account)` (hub for a `default` account).
 
 ### 4. Port commands (strangler)
 

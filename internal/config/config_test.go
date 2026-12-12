@@ -204,3 +204,22 @@ func write(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestConfigDir(t *testing.T) {
+	t.Parallel()
+
+	p := Paths{Home: "/cfg", UserHome: filepath.FromSlash("/u/ana")}
+	hub := filepath.Join(p.UserHome, ".claude")
+
+	if p.Hub() != hub {
+		t.Errorf("Hub = %q", p.Hub())
+	}
+
+	if got := p.ConfigDir(Account{Name: "me", Dir: DefaultDir}); got != hub {
+		t.Errorf("default account dir = %q, want hub", got)
+	}
+
+	if got := p.ConfigDir(Account{Name: "w", Dir: "/x/w"}); got != "/x/w" {
+		t.Errorf("account dir = %q", got)
+	}
+}
