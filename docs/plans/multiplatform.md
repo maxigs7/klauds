@@ -211,8 +211,8 @@ As built (group 5):
 - Open-session gate: `move`, `share-history` and `remove` refuse while `session.Lister` sees live sessions in the
   account's `sessions/<pid>.json` (a dry run notes them); `import-history` only notes them. This replaces `ps -E`,
   so it also sees sessions started without the router, but on Windows it depends on residual 1.
-- Path rewrites keep Python's rule (old dir followed by `/`, `"`, `\` or the end) and also rewrite the JSON-escaped
-  form, for Windows paths. `remove` signs out through `claude auth logout`, as before.
+- Path rewrites keep Python's rule (old dir followed by `/`, `"`, `\` or the end) and, for Windows paths, also rewrite
+  the JSON-escaped (`C:\\Users`) and forward-slash (`C:/Users`) spellings. `remove` signs out through `claude auth logout`, as before.
 - Login hints: macOS keeps the Keychain lines (item name checked against Python). Linux and Windows say to check
   `klauds status` after `move` (the login file moves with the dir on Linux; Windows is residual 2) and to sign in
   after detaching the default account; `remove` prints no Keychain line there.

@@ -45,6 +45,20 @@ func TestRewritePathsEscaped(t *testing.T) {
 	if got, want := read(t, p), `{"a": "D:\\k\\work\\bin", "b": "C:\\Users\\ana\\.klauds\\work2"}`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
+
+	write(t, p, `{"a": "C:/Users/ana/.klauds/work/bin", "b": "C:/Users/ana/.klauds/work2", "c": "C:\\Users\\ana\\.klauds\\work"}`)
+
+	if changed, err := rewritePaths(p, `C:\Users\ana\.klauds\work`, `D:\k\work`); err != nil || !changed {
+		t.Fatalf("forward slashes: changed = %v, err = %v", changed, err)
+	}
+
+	if got, want := read(t, p), `{"a": "D:/k/work/bin", "b": "C:/Users/ana/.klauds/work2", "c": "D:\\k\\work"}`; got != want {
+		t.Errorf("forward slashes: got %s, want %s", got, want)
+	}
+
+	if !mentions(p, `D:\k\work`) || mentions(p, `E:\none`) {
+		t.Error("mentions misses a spelling")
+	}
 }
 
 func TestKeychainService(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/maxigs7/klauds/internal/fslink"
@@ -60,8 +61,17 @@ func replacePath(text, old, newPath string) string {
 	return b.String()
 }
 
-// rewritePaths replaces old with new in a file (also as JSON escapes them, for Windows backslashes) and reports
-// whether it changed.
+// pathForms are the spellings of a path a config file may hold: as is and, for a Windows path, JSON-escaped
+// (C:\\Users\\...) and with forward slashes (C:/Users/...).
+func pathForms(p string) []string {
+	if !strings.Contains(p, `\`) {
+		return []string{p}
+	}
+
+	return []string{p, strings.ReplaceAll(p, `\`, `\\`), strings.ReplaceAll(p, `\`, "/")}
+}
+
+// rewritePaths replaces old with new in a file, in every spelling of pathForms, and reports whether it changed.
 func rewritePaths(path, old, newPath string) (bool, error) {
 	if !isFile(path) {
 		return false, nil
@@ -74,10 +84,16 @@ func rewritePaths(path, old, newPath string) (bool, error) {
 
 	text := string(b)
 
-	out := replacePath(text, old, newPath)
-	if strings.Contains(old, `\`) {
-		esc := func(p string) string { return strings.ReplaceAll(p, `\`, `\\`) }
-		out = replacePath(out, esc(old), esc(newPath))
+	out := text
+
+	olds, news := pathForms(old), pathForms(newPath)
+	for i := range olds {
+		target := newPath
+		if i < len(news) {
+			target = news[i]
+		}
+
+		out = replacePath(out, olds[i], target)
 	}
 
 	if out == text {
@@ -98,9 +114,7 @@ func mentions(path, old string) bool {
 		return false
 	}
 
-	esc := strings.ReplaceAll(old, `\`, `\\`)
-
-	return strings.Contains(string(b), old) || strings.Contains(string(b), esc)
+	return slices.ContainsFunc(pathForms(old), func(p string) bool { return strings.Contains(string(b), p) })
 }
 
 // editLines rewrites a klauds config file line by line in place (its mode kept); edit returns the new line, or
