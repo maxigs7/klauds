@@ -86,6 +86,7 @@ func TestSetupParityWithPython(t *testing.T) {
 				gOut, gErr, gCode := runBashIn(t, bash, script, fg, map[string]string{"PATH": filepath.Join(fg.root, "bin") + ":" + sys, "KLAUDS_GO_BIN": bin}, "", args)
 
 				norm := func(s string, f *fixture) string {
+					s = strings.Replace(s, "\noptions:\n", "\noptional arguments:\n", 1) // argparse ≥ 3.10; Go follows macOS's 3.9
 					return stampRe.ReplaceAllString(strings.ReplaceAll(s, f.root, "{root}"), "{stamp}")
 				}
 

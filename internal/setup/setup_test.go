@@ -196,7 +196,7 @@ func TestInteractive(t *testing.T) {
 		}
 	}
 
-	if !strings.Contains(out, "- ~/.local/bin is not on your PATH") {
+	if !strings.Contains(out, "- "+sep("~/.local/bin")+" is not on your PATH") {
 		t.Errorf("output lacks the PATH note:\n%s", out)
 	}
 
