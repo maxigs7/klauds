@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–4 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–5 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -203,6 +203,24 @@ As built (group 4):
   `@~/.claude/CLAUDE.md`. `internal/hubsync` tests run on every OS without Python.
 - Differences kept small: argparse `-h` prints cobra's help; `settings.json` and the state files keep their mode
   (Python rewrote them 0644) and new ones are 0600.
+
+As built (group 5):
+- `internal/hubsync` gains `ShareHistory`, `ImportHistory`, `Move` (and the default account's detach from the
+  hub) and `Remove`: same messages, refusals, backups and file edits as `claude_sync.py`. bin/klauds hands all
+  six `claude_sync.py` commands to Go; `lib/claude_sync.py` is no longer reached when `KLAUDS_GO_BIN` is set.
+- Open-session gate: `move`, `share-history` and `remove` refuse while `session.Lister` sees live sessions in the
+  account's `sessions/<pid>.json` (a dry run notes them); `import-history` only notes them. This replaces `ps -E`,
+  so it also sees sessions started without the router, but on Windows it depends on residual 1.
+- Path rewrites keep Python's rule (old dir followed by `/`, `"`, `\` or the end) and also rewrite the JSON-escaped
+  form, for Windows paths. `remove` signs out through `claude auth logout`, as before.
+- Login hints: macOS keeps the Keychain lines (item name checked against Python). Linux and Windows say to check
+  `klauds status` after `move` (the login file moves with the dir on Linux; Windows is residual 2) and to sign in
+  after detaching the default account; `remove` prints no Keychain line there.
+- `internal/cli/lifecycle_parity_test.go` (not Windows) runs 29 steps in three scenarios (history, move, remove:
+  refusals, dry runs, conflicts, links, signed-in logout, `--route-to`, the default account) through bin/klauds kept
+  in Python and dispatched to Go, and compares output, exit codes, every file and link, the claude calls and the
+  backups. `internal/hubsync` tests the same paths on every OS without Python. On the real config the dry runs of
+  all four commands match.
 
 Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, all output through `cmd.OutOrStdout()` / `ErrOrStderr()`, fresh command tree per test, `--json` where it exists today. Exit codes: 0 / 1 / 2 (usage); the router forwards the child's code untouched.
 

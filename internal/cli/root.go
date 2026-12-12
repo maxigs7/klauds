@@ -37,6 +37,10 @@ func NewRootCmd(app *App) *cobra.Command {
 		newIntegrationCmd(app, "doctor", "Check the router and every host in use"),
 		newSyncCmd(app, "sync", "Share the hub's skills, CLAUDE.md, settings and MCP servers with every account"),
 		newSyncCmd(app, "init-shared", "Seed settings.shared.json with what all accounts agree on"),
+		newSyncCmd(app, "share-history", "Move an account's history into the hub and link it (resume across accounts)"),
+		newSyncCmd(app, "import-history", "Copy the history of an old config dir into the hub"),
+		newSyncCmd(app, "move", "Move an account's config dir (or give the default account a dir of its own)"),
+		newSyncCmd(app, "remove", "Unregister an account: routes, login, dir and state into backups/"),
 	)
 
 	return root

@@ -162,10 +162,8 @@ case "$cmd" in
 
   sync|init-shared|share-history|move|import-history|remove)
     ca_require_config
-    if [ "$cmd" = sync ] || [ "$cmd" = init-shared ]; then
-      if [ -n "${KLAUDS_GO_BIN:-}" ] && [ -x "$KLAUDS_GO_BIN" ]; then
-        CA_CLAUDE_BIN="$(real_claude)" exec "$KLAUDS_GO_BIN" "$cmd" "$@"
-      fi
+    if [ -n "${KLAUDS_GO_BIN:-}" ] && [ -x "$KLAUDS_GO_BIN" ]; then
+      CA_CLAUDE_BIN="$(real_claude)" exec "$KLAUDS_GO_BIN" "$cmd" "$@"
     fi
     CA_HOME="$CA_HOME" CA_CLAUDE_BIN="$(real_claude)" exec /usr/bin/python3 -I "$ROOT/lib/claude_sync.py" "$cmd" "$@"
     ;;

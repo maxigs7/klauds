@@ -28,8 +28,11 @@ type Options struct {
 	Out      io.Writer
 	Dry      bool
 	Now      time.Time // backup stamp
-	Claude   string    // real claude binary for `claude mcp`; "" fails only when a server must change
+	Claude   string    // real claude binary for `claude mcp` / `claude auth logout`; "" fails only when needed
 	Environ  []string  // environment for claude
+	// Running lists the pids of the Claude sessions open on a config dir; nil means none can be seen.
+	Running func(dir string) []int
+	GOOS    string // the OS whose login hints to print (runtime.GOOS)
 }
 
 // Syncer runs sync and init-shared (Ctx in claude_sync.py).
@@ -40,6 +43,8 @@ type Syncer struct {
 	stamp                         string
 	claude                        string
 	environ                       []string
+	running                       func(dir string) []int
+	goos                          string
 	changes                       int
 }
 
@@ -47,7 +52,7 @@ type Syncer struct {
 func New(o Options) *Syncer {
 	return &Syncer{
 		home: o.Home, userHome: o.UserHome, hub: filepath.Clean(o.Hub), hubState: o.HubState, out: o.Out, dry: o.Dry,
-		stamp: o.Now.Format("20060102-150405"), claude: o.Claude, environ: o.Environ,
+		stamp: o.Now.Format("20060102-150405"), claude: o.Claude, environ: o.Environ, running: o.Running, goos: o.GOOS,
 	}
 }
 
