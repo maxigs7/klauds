@@ -97,6 +97,8 @@ func integrationScenario(t *testing.T, f *fixture, name string) {
 // parseErr is the JSON library's own message, which differs between Python and Go.
 var parseErr = regexp.MustCompile(`(can't parse settings\.json: )[^"\n]*`)
 
+var emptySuggestion = regexp.MustCompile(`\n\nsuggested: klauds integrate(\n|$)`)
+
 // dropPwsh removes the PowerShell host, which the Python helpers do not know.
 func dropPwsh(s string) string {
 	var out []string
@@ -110,6 +112,7 @@ func dropPwsh(s string) string {
 	}
 
 	s = parseErr.ReplaceAllString(strings.Join(out, "\n"), "$1<error>")
+	s = emptySuggestion.ReplaceAllString(s, "$1") // pwsh was the only suggestion
 
 	var rows []map[string]string
 	if json.Unmarshal([]byte(s), &rows) == nil {
@@ -234,6 +237,22 @@ func compareTrees(t *testing.T, step []string, a, b string) {
 	for k := range fb {
 		if _, ok := fa[k]; !ok {
 			t.Errorf("%v: go wrote %s, python did not", step, k)
+		}
+	}
+}
+
+func TestDropPwsh(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"  zsh   not installed\n  pwsh  available  ~/.config/powershell/p.ps1  -> klauds integrate pwsh\n\nsuggested: klauds integrate pwsh\n": "  zsh   not installed\n",
+		"  zsh   available  ~/.zshrc\n  pwsh  available\n\nsuggested: klauds integrate zsh pwsh\n":                                             "  zsh   available  ~/.zshrc\n\nsuggested: klauds integrate zsh\n",
+		"router:\n  -    pwsh: available (~/p.ps1)\n  ok   zsh: configured\n":                                                                  "router:\n  ok   zsh: configured\n",
+	}
+
+	for in, want := range tests {
+		if got := dropPwsh(in); got != want {
+			t.Errorf("dropPwsh(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

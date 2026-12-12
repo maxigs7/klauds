@@ -208,8 +208,8 @@ func records(t *testing.T, f *fixture) map[string]map[string]any {
 	root := filepath.Join(f.cfg, "state", "usage")
 
 	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil //nolint:nilerr // a missing dir means no records
+		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), ".") {
+			return nil //nolint:nilerr // a missing dir means no records; dot files are writes in progress
 		}
 
 		b, err := os.ReadFile(path) // #nosec G304 -- test fixture
