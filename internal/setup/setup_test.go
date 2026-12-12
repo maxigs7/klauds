@@ -166,16 +166,18 @@ func TestInteractive(t *testing.T) {
 
 	out := h.out.String()
 
-	if got := h.read(t, filepath.Join(h.cfg, "accounts")); !strings.HasSuffix(got, "work         ~/.klauds/work\nclient       ~/cl\n") ||
+	sep := filepath.FromSlash // folders are written the way the OS spells them: ~\.klauds\work on Windows
+	if got := h.read(t, filepath.Join(h.cfg, "accounts")); !strings.HasSuffix(got, "work         "+sep("~/.klauds/work")+"\nclient       "+sep("~/cl")+"\n") ||
 		!strings.HasPrefix(got, config.AccountsHeader) {
 		t.Errorf("accounts:\n%s", got)
 	}
 
-	if got := h.read(t, filepath.Join(h.cfg, "routes")); got != config.RoutesHeader+"*                        client\n~/proj                   work\n" {
+	if got := h.read(t, filepath.Join(h.cfg, "routes")); got != config.RoutesHeader+"*                        client\n"+sep("~/proj")+"                   work\n" {
 		t.Errorf("routes:\n%s", got)
 	}
 
-	if got := h.read(t, filepath.Join(h.cfg, "settings.shared.json")); got != "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/.local/bin/klauds statusline\"\n  }\n}\n" {
+	command := strings.ReplaceAll(sep("~/.local/bin/klauds"), `\`, `\\`) + " statusline"
+	if got := h.read(t, filepath.Join(h.cfg, "settings.shared.json")); got != "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \""+command+"\"\n  }\n}\n" {
 		t.Errorf("settings.shared.json:\n%s", got)
 	}
 
@@ -188,11 +190,14 @@ func TestInteractive(t *testing.T) {
 		"pick one of: work, client",
 		"ok  work: a@work.test · personal",
 		"- sign in client: klauds login client",
-		"- ~/.local/bin is not on your PATH",
 	} {
 		if !strings.Contains(out, line) {
 			t.Errorf("output lacks %q:\n%s", line, out)
 		}
+	}
+
+	if !strings.Contains(out, "- ~/.local/bin is not on your PATH") {
+		t.Errorf("output lacks the PATH note:\n%s", out)
 	}
 
 	if _, err := os.Stat(filepath.Join(h.home, "cl")); err != nil {

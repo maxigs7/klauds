@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -78,9 +79,11 @@ func TestSetupParityWithPython(t *testing.T) {
 			setupScenario(t, fb, fresh)
 			setupScenario(t, fg, fresh)
 
+			sys := systemPathWithoutPwsh(t)
+
 			for i, args := range steps {
-				bOut, bErr, bCode := runBashIn(t, bash, script, fb, map[string]string{"PATH": filepath.Join(fb.root, "bin") + ":/usr/bin:/bin"}, "", args)
-				gOut, gErr, gCode := runBashIn(t, bash, script, fg, map[string]string{"PATH": filepath.Join(fg.root, "bin") + ":/usr/bin:/bin", "KLAUDS_GO_BIN": bin}, "", args)
+				bOut, bErr, bCode := runBashIn(t, bash, script, fb, map[string]string{"PATH": filepath.Join(fb.root, "bin") + ":" + sys}, "", args)
+				gOut, gErr, gCode := runBashIn(t, bash, script, fg, map[string]string{"PATH": filepath.Join(fg.root, "bin") + ":" + sys, "KLAUDS_GO_BIN": bin}, "", args)
 
 				norm := func(s string, f *fixture) string {
 					return stampRe.ReplaceAllString(strings.ReplaceAll(s, f.root, "{root}"), "{stamp}")
@@ -140,4 +143,33 @@ func mergeBackups(t *testing.T, f *fixture, step int) {
 	if err := os.RemoveAll(stamps); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// systemPathWithoutPwsh is /usr/bin:/bin, or where PowerShell is installed (GitHub's Linux runners), a dir of links
+// to everything there but pwsh: Go offers the pwsh host, which the Python setup does not know.
+func systemPathWithoutPwsh(t *testing.T) string {
+	t.Helper()
+
+	sys := []string{"/usr/bin", "/bin"}
+	if _, err := exec.LookPath("pwsh"); err != nil {
+		return strings.Join(sys, ":")
+	}
+
+	dir := filepath.Join(t.TempDir(), "sysbin")
+	mkdir(t, dir)
+
+	for _, d := range sys {
+		entries, _ := os.ReadDir(d)
+		for _, e := range entries {
+			if e.Name() == "pwsh" {
+				continue
+			}
+
+			if err := os.Symlink(filepath.Join(d, e.Name()), filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, fs.ErrExist) {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	return dir
 }
