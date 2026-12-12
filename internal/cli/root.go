@@ -32,6 +32,9 @@ func NewRootCmd(app *App) *cobra.Command {
 		newUsageCmd(app),
 		newRecordUsageCmd(app),
 		newStatuslineCmd(app),
+		newIntegrationCmd(app, "integrations", "Hosts that launch claude (shells, editors), whether each routes through klauds-route"),
+		newIntegrationCmd(app, "integrate", "Wire a host to klauds-route (or unwire it with --remove)"),
+		newIntegrationCmd(app, "doctor", "Check the router and every host in use"),
 	)
 
 	return root

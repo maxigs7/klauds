@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–2 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–3 done, phase 4 (port commands) in progress: groups 1–3 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -164,6 +164,27 @@ As built (group 2):
   account still reports `null`, as before.
 - No jq: `record-usage` and the default status line parse JSON in Go, so they work on Windows. `statusline`
   records in-process (bash forked `klauds record-usage`). The default line also splits Windows paths on `\`.
+
+As built (group 3):
+- `internal/jsonc` ports `jsonc.py`; its parity test runs 216 parse / set / remove cases through both and a
+  round-trip test re-parses every edit. `internal/pyjson` holds the Python-compatible output (float `repr`,
+  `json.dumps` escaping, `repr()` of values) that `usage` and `integration` share.
+- `internal/integration`: same states, texts and backups (`backups/<stamp>/integrations/<host>/`) as the Python
+  helpers. bin/klauds still computes the router and passes `CA_ROUTER`, `CA_ROUTER_ON_PATH`, `CA_CLAUDE_BIN`;
+  without them Go uses the `klauds-route` next to its binary (on PATH when the same file is there).
+- `internal/cli/integrations_parity_test.go` (not Windows) runs every step through bin/klauds twice, kept in
+  Python and dispatched to a built Go binary, and compares output, exit codes and the edited `.zshrc`,
+  `.bashrc` and `settings.json` (VS Code steps on macOS, where the Python paths apply). Only parse-error texts
+  differ (each JSON library words its own).
+- New hosts: `pwsh` (PowerShell 7 `$PROFILE`, also on macOS / Linux), and on Windows `powershell` (5.1),
+  Git Bash through `bash` (`~/.bashrc`, router path with forward slashes, quoted when needed) and `shim`:
+  `%LOCALAPPDATA%\Klauds\shims\claude.exe` as a hardlink of `klauds-route.exe` (no copy: the router skips
+  itself by file identity), that folder first on the user PATH (`HKCU\Environment`, `WM_SETTINGCHANGE`); doctor
+  reports a machine-PATH `claude` that still wins. Profiles written with CRLF keep CRLF.
+- VS Code family paths per OS: Application Support + `/Applications` (macOS), `%APPDATA%` +
+  `%LOCALAPPDATA%\Programs` (Windows), `$XDG_CONFIG_HOME` + launcher on PATH (Linux).
+- Not done: cmd `doskey` AutoRun (the shim covers cmd). The shim and Windows profiles are unit-tested with a fake
+  PATH store; a real Windows run of `klauds integrate shim` is still to do.
 
 Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, all output through `cmd.OutOrStdout()` / `ErrOrStderr()`, fresh command tree per test, `--json` where it exists today. Exit codes: 0 / 1 / 2 (usage); the router forwards the child's code untouched.
 

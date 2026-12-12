@@ -28,7 +28,10 @@ func exitCode(err error) int {
 	}
 
 	if exitErr, ok := errors.AsType[*cli.ExitError](err); ok {
-		if exitErr.Err != nil {
+		switch {
+		case exitErr.Err != nil && exitErr.Bare:
+			fmt.Fprintln(os.Stderr, exitErr.Err)
+		case exitErr.Err != nil:
 			fmt.Fprintln(os.Stderr, "klauds:", exitErr.Err)
 		}
 

@@ -18,8 +18,8 @@ func TestPyFloat(t *testing.T) {
 		0: "0.0", 2: "2.0", 1.0 / 3: "0.3333333333333333", 1234567: "1234567.0", 1e16: "1e+16",
 		1.5e-5: "1.5e-05", 0.0001: "0.0001", -3.25: "-3.25", 123456789012345680: "1.2345678901234568e+17",
 	} {
-		if got := pyFloat(f); got != want {
-			t.Errorf("pyFloat(%v) = %q, want %q", f, got, want)
+		if got := (Num{F: f, Float: true}).String(); got != want {
+			t.Errorf("Num(%v) = %q, want %q", f, got, want)
 		}
 	}
 }

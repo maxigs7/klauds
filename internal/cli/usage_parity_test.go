@@ -96,7 +96,7 @@ func TestUsageParityWithBash(t *testing.T) {
 				t.Errorf("stdout:\nbash %s\ngo   %s", norm(bashOut, fb), norm(goOut, fg))
 			}
 
-			if bashCode != exitCode(goErr) || (goErr != nil && bashErr != "klauds: "+goErr.Error()+"\n") {
+			if bashCode != exitCode(goErr) || norm(bashErr, fb) != norm(errLine(goErr), fg) {
 				t.Errorf("error: bash %d %q, go %d %v", bashCode, bashErr, exitCode(goErr), goErr)
 			}
 

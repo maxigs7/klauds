@@ -175,6 +175,10 @@ case "$cmd" in
     if p="$(command -v klauds-route 2>/dev/null)" && [ "$(readlink -f "$p")" = "$(readlink -f "$router")" ]; then
       router="$p"; on_path=1
     fi
+    if [ "$cmd" != setup ] && [ -n "${KLAUDS_GO_BIN:-}" ] && [ -x "$KLAUDS_GO_BIN" ]; then
+      CA_ROUTER="$router" CA_ROUTER_ON_PATH="$on_path" \
+        CA_CLAUDE_BIN="$(ca_real_claude "$ROOT/bin/klauds-route" || true)" exec "$KLAUDS_GO_BIN" "$cmd" "$@"
+    fi
     script="$ROOT/lib/klauds_setup.py"
     [ "$cmd" = setup ] || { script="$ROOT/lib/klauds_integrations.py"; set -- "$cmd" "$@"; }
     CA_HOME="$CA_HOME" CA_ROUTER="$router" CA_ROUTER_ON_PATH="$on_path" \

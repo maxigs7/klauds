@@ -29,6 +29,7 @@ type App struct {
 type ExitError struct {
 	Code int
 	Err  error // printed when non-nil
+	Bare bool  // print Err as is, without the "klauds: " prefix
 }
 
 func (e *ExitError) Error() string {

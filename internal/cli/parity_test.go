@@ -77,9 +77,7 @@ func TestParityWithBash(t *testing.T) {
 			goCode, goLine := exitCode(goErr), ""
 
 			if goErr != nil && goErr.Error() != "" {
-				if e, ok := errors.AsType[*ExitError](goErr); !ok || e.Err != nil {
-					goLine = "klauds: " + goErr.Error() + "\n"
-				}
+				goLine = errLine(goErr)
 			}
 
 			norm := func(s string, f *fixture) string { return strings.ReplaceAll(s, f.root, "{root}") }
@@ -151,4 +149,18 @@ func runBashIn(t *testing.T, bash, script string, f *fixture, extra map[string]s
 	}
 
 	return out.String(), errb.String(), code
+}
+
+// errLine is what main prints for err on stderr.
+func errLine(err error) string {
+	e, ok := errors.AsType[*ExitError](err)
+
+	switch {
+	case err == nil, ok && e.Err == nil:
+		return ""
+	case ok && e.Bare:
+		return e.Err.Error() + "\n"
+	default:
+		return "klauds: " + err.Error() + "\n"
+	}
 }

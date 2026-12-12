@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/maxigs7/klauds/internal/pyjson"
 )
 
 // Num is a JSON number that remembers whether Python would hold it as an int or a float.
@@ -39,33 +41,11 @@ func (n Num) String() string {
 		return strconv.FormatFloat(n.F, 'f', 0, 64)
 	}
 
-	return pyFloat(n.F)
+	return pyjson.Float(n.F)
 }
 
 // MarshalJSON writes what json.dumps writes.
 func (n Num) MarshalJSON() ([]byte, error) { return []byte(n.String()), nil }
-
-// pyFloat is repr(float): shortest round-trip digits, fixed notation for exponents in [-4, 16), always a ".0" on
-// integral values, scientific otherwise ("1e+16", "1.5e-05").
-func pyFloat(f float64) string {
-	exp := 0
-
-	if f != 0 {
-		e := strconv.FormatFloat(f, 'e', -1, 64)
-		exp, _ = strconv.Atoi(e[strings.IndexByte(e, 'e')+1:])
-	}
-
-	if exp < -4 || exp >= 16 {
-		return strconv.FormatFloat(f, 'e', -1, 64)
-	}
-
-	s := strconv.FormatFloat(f, 'f', -1, 64)
-	if !strings.ContainsAny(s, ".") {
-		s += ".0"
-	}
-
-	return s
-}
 
 // round4 is Python's round(x, 4) (correctly rounded, half to even on the exact binary value).
 func round4(f float64) float64 {
