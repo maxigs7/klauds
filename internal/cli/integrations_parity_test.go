@@ -64,22 +64,33 @@ const (
 func integrationScenario(t *testing.T, f *fixture, name string) {
 	t.Helper()
 
+	// The Python helpers use the macOS editor paths everywhere; Go uses ~/.config on Linux, so editors are only
+	// set up where both look in the same place.
 	support := filepath.Join(f.user, "Library", "Application Support")
 	settings := func(dir, text string) {
+		if runtime.GOOS != "darwin" {
+			return
+		}
+
 		mkdir(t, filepath.Join(support, dir, "User"))
 		writeFile(t, filepath.Join(support, dir, "User", "settings.json"), text, 0o600)
 	}
 
 	switch name {
 	case "fresh":
-		mkdir(t, filepath.Join(support, "Code"))
+		if runtime.GOOS == "darwin" {
+			mkdir(t, filepath.Join(support, "Code"))
+		}
 	case "mixed":
 		writeFile(t, filepath.Join(f.user, ".zshrc"), "export X=1\n", 0o600)
 		writeFile(t, filepath.Join(f.user, ".bashrc"), "alias ll='ls -l'\nclaude() {\n  /x/claude \"$@\"\n}", 0o600)
 		settings("Code", vscodeSettings)
-		mkdir(t, filepath.Join(f.user, ".vscode", "extensions", "anthropic.claude-code-2.1.0-darwin-arm64"))
 		settings("Cursor", driftSettings)
 		settings("Windsurf", "{\"a\": ")
+
+		if runtime.GOOS == "darwin" {
+			mkdir(t, filepath.Join(f.user, ".vscode", "extensions", "anthropic.claude-code-2.1.0-darwin-arm64"))
+		}
 	}
 }
 

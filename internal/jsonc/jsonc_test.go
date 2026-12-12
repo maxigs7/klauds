@@ -113,7 +113,7 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 from integrations import jsonc
 res = []
-for o in json.load(sys.stdin):
+for o in json.loads(sys.stdin.buffer.read().decode("utf-8")):  # not the console code page
     try:
         if o["op"] == "loads":
             res.append({"out": "", "err": False, "value": jsonc.loads(o["text"])})
@@ -123,7 +123,7 @@ for o in json.load(sys.stdin):
             res.append({"out": jsonc.remove_member(o["text"], o["key"]), "err": False, "value": None})
     except jsonc.JsoncError:
         res.append({"out": "", "err": True, "value": None})
-json.dump(res, sys.stdout)
+sys.stdout.buffer.write(json.dumps(res).encode("ascii"))
 `
 
 // TestParityWithPython runs every operation through lib/integrations/jsonc.py and this package.
