@@ -5,7 +5,6 @@ package fslink
 import "io/fs"
 
 const (
-	foldCase     = false
 	copyFallback = false // symlinks always work for the owner on Unix
 )
 

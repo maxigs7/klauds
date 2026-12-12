@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // Kind is how a link was made.
@@ -93,23 +92,17 @@ func IsLink(path string) bool {
 	return st.Mode()&fs.ModeSymlink != 0 || isJunction(path, st)
 }
 
-// Points reports whether link resolves to the same place as target.
+// Points reports whether link resolves to the same file or directory as target. It compares identity
+// (os.SameFile), not path strings: on Windows the same place can be spelled with short (8.3) or long names.
 func Points(link, target string) bool {
-	a, err := filepath.EvalSymlinks(link)
+	a, err := os.Stat(link)
 	if err != nil {
 		return false
 	}
 
-	b, err := filepath.EvalSymlinks(target)
-	if err != nil {
-		return false
-	}
+	b, err := os.Stat(target)
 
-	if foldCase {
-		return strings.EqualFold(a, b)
-	}
-
-	return a == b
+	return err == nil && os.SameFile(a, b)
 }
 
 // Remove deletes the link itself, never what it points at. It refuses anything that is not a link.

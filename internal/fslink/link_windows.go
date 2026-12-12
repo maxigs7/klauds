@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	foldCase     = true
 	copyFallback = true
 
 	ioReparseTagMountPoint = 0xA0000003
