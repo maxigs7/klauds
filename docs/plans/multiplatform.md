@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–2 done, phase 3 (platform layer) in progress. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–3 done, phase 4 (port commands) in progress: group 1 ported. Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -138,6 +138,20 @@ Order, simple → risky:
 4. `sync`, `init-shared`: settings merge semantics (dicts recurse, lists union, scalars overwrite) under table tests; backups before every write
 5. `share-history`, `import-history`, `move`, `remove` (routes rewrite / `--route-to`, history merge into the hub, `auth logout`, dir and state to `backups/`; all behind the open-session gate)
 6. `setup`, `update`
+
+As built (group 1):
+- `bin/klauds` hands the group 1 commands to `$KLAUDS_GO_BIN` when it is set and executable; unset keeps bash.
+  Phase 5 sets it in the installed wrapper.
+- `cli.App` carries getenv / environ / getwd / exec, so commands run against fixtures; `route` exports
+  `AccountEnv`, `FindClaude` and `Exec` (the router's exec / Job Object launch) for `run` and the auth commands.
+- `account.Display` reads `oauthAccount` from `.claude.json` (`~/.claude.json` for a `default` account), same
+  strings as the Python one-liner. `config` gains `AddAccount`, `DefaultRoute`, `SetDefaultRoute` (atomic rewrite,
+  header on a new file) and `ValidateName` (bash accepted any name; Go refuses whitespace, `#`, `*`, separators).
+- `internal/cli/parity_test.go` (not Windows) runs bash and Go on twin fixtures: stdout, `klauds: ` error line, exit
+  code and written files must match. `version` prints the bare version like bash (`--long` adds commit, date,
+  platform); a `make build` binary says `<VERSION>-dev`.
+- Difference kept: like bash, the real claude lookup skips only the klauds binary itself. A `claude` shim that is a
+  copy (not a link) of klauds would re-route `klauds run` by cwd; phase 5 installs links or sets `KLAUDS_REAL_BIN`.
 
 Cobra rules: `RunE` only, `SilenceUsage` + `SilenceErrors`, `Args` validators, all output through `cmd.OutOrStdout()` / `ErrOrStderr()`, fresh command tree per test, `--json` where it exists today. Exit codes: 0 / 1 / 2 (usage); the router forwards the child's code untouched.
 

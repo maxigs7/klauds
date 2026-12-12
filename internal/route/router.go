@@ -129,6 +129,16 @@ func applyAccount(env *envList, paths config.Paths, accounts []config.Account, c
 		return "", "", fmt.Errorf("unknown account '%s' (see %s)", res.Account, paths.Accounts())
 	}
 
+	if err := applyNamed(env, a); err != nil {
+		return "", "", err
+	}
+
+	return a.Name, res.Source, nil
+}
+
+// applyNamed is ca_apply_account: drop the host's identity, point CLAUDE_CONFIG_DIR at the account (unset for a
+// "default" account) creating its dir, and record KLAUDS_ACCOUNT_ACTIVE.
+func applyNamed(env *envList, a config.Account) error {
 	for _, v := range hostIdentityVars {
 		env.unset(v)
 	}
@@ -137,7 +147,7 @@ func applyAccount(env *envList, paths config.Paths, accounts []config.Account, c
 		env.unset(configVar)
 	} else {
 		if err := os.MkdirAll(a.Dir, 0o700); err != nil {
-			return "", "", err
+			return err
 		}
 
 		env.set(configVar, a.Dir)
@@ -145,7 +155,29 @@ func applyAccount(env *envList, paths config.Paths, accounts []config.Account, c
 
 	env.set(activeVar, a.Name)
 
-	return a.Name, res.Source, nil
+	return nil
+}
+
+// AccountEnv returns environ set up to run Claude Code under account a (klauds run / login / logout / status).
+func AccountEnv(environ []string, a config.Account) ([]string, error) {
+	env := newEnv(environ)
+	if err := applyNamed(env, a); err != nil {
+		return nil, err
+	}
+
+	return env.list(), nil
+}
+
+// FindClaude returns the real claude for a direct launch: $KLAUDS_REAL_BIN, else the first claude on PATH that is
+// not self (the klauds binary, which may also be installed under the router names).
+func FindClaude(environ []string, self string) (string, error) {
+	return findReal("", newEnv(environ), self)
+}
+
+// Exec runs bin with args and env like the router does (exec on Unix, Job Object child on Windows) and returns
+// the exit code when it returns at all.
+func Exec(bin string, args, env []string) int {
+	return launch(Launch{Real: bin, Args: args, Env: env}, os.Stderr)
 }
 
 // findReal returns the claude binary to run: the wrapper argument, $KLAUDS_REAL_BIN, or a PATH search that

@@ -9,14 +9,24 @@ import (
 )
 
 func newVersionCmd() *cobra.Command {
-	return &cobra.Command{
+	var long bool
+
+	cmd := &cobra.Command{
 		Use:   "version",
-		Short: "Print the klauds version",
-		Args:  cobra.NoArgs,
+		Short: "Installed klauds version",
+		Args:  rangeArgs(0, 0, "klauds version [--long]"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, err := fmt.Fprintln(cmd.OutOrStdout(), version.String())
+			out := version.Version
+			if long {
+				out = version.String()
+			}
+
+			_, err := fmt.Fprintln(cmd.OutOrStdout(), out)
 
 			return err
 		},
 	}
+	cmd.Flags().BoolVar(&long, "long", false, "also print commit, build date and platform")
+
+	return cmd
 }

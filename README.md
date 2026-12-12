@@ -414,6 +414,15 @@ make router
 PATH="$PWD/build:$PATH" command claude   # `command` skips the claude() shell function klauds installs
 ```
 
+Commands already ported to Go (`version`, `list`, `which`, `run`, `login`, `logout`, `status`, `add`, `pin`,
+`default`) run in the Go binary when `KLAUDS_GO_BIN` points at it; unset, `bin/klauds` keeps them in bash. `go test`
+runs both on shared fixtures and compares output, errors, exit codes and written files.
+
+```bash
+make build
+KLAUDS_GO_BIN="$PWD/build/klauds" bin/klauds list
+```
+
 CI runs the same in `.github/workflows/go-test.yml` (Linux, macOS, Windows × Go 1.26 and stable, plus the snapshot),
 `go-lint.yml` and `go-security.yml` (govulncheck, gosec).
 

@@ -49,7 +49,7 @@ func stub() {
 
 	rep := stubReport{Args: os.Args[1:], Cwd: cwd, Env: map[string]string{}}
 
-	for _, k := range []string{"CLAUDE_CONFIG_DIR", "KLAUDS_ACCOUNT_ACTIVE", "KLAUDS_CWD", "KLAUDS_ROUTE_HOP"} {
+	for _, k := range []string{"CLAUDE_CONFIG_DIR", "KLAUDS_ACCOUNT_ACTIVE", "KLAUDS_CWD", "KLAUDS_ROUTE_HOP", "CLAUDE_CODE_USER_EMAIL"} {
 		if v, ok := os.LookupEnv(k); ok {
 			rep.Env[k] = v
 		}
@@ -248,9 +248,37 @@ func TestRouterIntegration(t *testing.T) {
 	t.Run("CLI under its own name", func(t *testing.T) {
 		t.Parallel()
 
-		_, out, code := e.run(t, e.user, "", filepath.Join(e.bin, exeName("klauds")), []string{"version"})
+		_, out, code := e.run(t, e.user, "", filepath.Join(e.bin, exeName("klauds")), []string{"version", "--long"})
 		if code != 0 || !strings.HasPrefix(out, "klauds ") {
 			t.Errorf("code %d\n%s", code, out)
+		}
+	})
+
+	t.Run("klauds run ignores routing and forwards the exit code", func(t *testing.T) {
+		t.Parallel()
+
+		rep, out, code := e.run(t, e.user, "", filepath.Join(e.bin, exeName("klauds")), []string{"run", "client", "-p", "a b"},
+			"KLAUDS_REAL_BIN="+realBin, "STUB_EXIT=7", "CLAUDE_CODE_USER_EMAIL=host@x.test")
+		if code != 7 || !slices.Equal(rep.Args, []string{"-p", "a b"}) {
+			t.Fatalf("code %d, report %+v\n%s", code, rep, out)
+		}
+
+		if rep.Env["CLAUDE_CONFIG_DIR"] != clientDir || rep.Env["KLAUDS_ACCOUNT_ACTIVE"] != "client" {
+			t.Errorf("env %v", rep.Env)
+		}
+
+		if _, ok := rep.Env["CLAUDE_CODE_USER_EMAIL"]; ok {
+			t.Error("host identity leaked")
+		}
+	})
+
+	t.Run("klauds status runs claude auth status", func(t *testing.T) {
+		t.Parallel()
+
+		rep, out, code := e.run(t, project, "", filepath.Join(e.bin, exeName("klauds")), []string{"status", "work"},
+			"KLAUDS_REAL_BIN="+realBin)
+		if code != 0 || !slices.Equal(rep.Args, []string{"auth", "status"}) || rep.Env["CLAUDE_CONFIG_DIR"] != workDir {
+			t.Errorf("code %d, report %+v\n%s", code, rep, out)
 		}
 	})
 }

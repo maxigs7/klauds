@@ -7,6 +7,14 @@ ROOT="$(dirname "$(dirname "$SELF")")"
 # shellcheck source=../lib/common.sh
 . "$ROOT/lib/common.sh"
 
+# Go port (docs/plans/multiplatform.md, phase 4): commands already ported run in the Go binary when
+# KLAUDS_GO_BIN points at it; unset (the default) keeps every command here.
+if [ -n "${KLAUDS_GO_BIN:-}" ] && [ -x "$KLAUDS_GO_BIN" ]; then
+  case "${1:-}" in
+    version|-v|--version|list|ls|which|run|login|logout|status|add|default|pin) exec "$KLAUDS_GO_BIN" "$@" ;;
+  esac
+fi
+
 usage() {
   cat <<EOF
 Usage: klauds <command> [args]

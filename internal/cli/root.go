@@ -2,18 +2,63 @@
 package cli
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 )
 
-// NewRootCmd returns a fresh command tree; tests build one per case.
-func NewRootCmd() *cobra.Command {
+// NewRootCmd returns a fresh command tree bound to app; tests build one per case.
+func NewRootCmd(app *App) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "klauds",
 		Short:         "Run several Claude Code accounts side by side, picked by folder",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newVersionCmd())
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return &ExitError{Code: 2, Err: err} })
+
+	root.AddCommand(
+		newVersionCmd(),
+		newListCmd(app),
+		newWhichCmd(app),
+		newRunCmd(app),
+		newAuthCmd(app, "login", "Sign in an account (claude auth login)"),
+		newAuthCmd(app, "logout", "Sign out an account"),
+		newAuthCmd(app, "status", "claude auth status for an account"),
+		newAddCmd(app),
+		newDefaultCmd(app),
+		newPinCmd(app),
+	)
 
 	return root
+}
+
+// Execute runs the tree on args (without the program name), mapping the bash CLI's spellings and cobra's usage
+// errors to exit code 2.
+func Execute(app *App, args []string) error { return execute(NewRootCmd(app), args) }
+
+func execute(root *cobra.Command, args []string) error {
+	if len(args) > 0 && (args[0] == "-v" || args[0] == "--version") {
+		args = append([]string{"version"}, args[1:]...)
+	}
+
+	root.SetArgs(args)
+
+	err := root.Execute()
+	if err != nil && strings.HasPrefix(err.Error(), "unknown command") {
+		return &ExitError{Code: 2, Err: err}
+	}
+
+	return err
+}
+
+// exactArgs and rangeArgs are cobra's validators returning usage errors (exit 2).
+func rangeArgs(minN, maxN int, usage string) cobra.PositionalArgs {
+	return func(_ *cobra.Command, args []string) error {
+		if len(args) < minN || len(args) > maxN {
+			return usageErr("usage: %s", usage)
+		}
+
+		return nil
+	}
 }
