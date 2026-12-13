@@ -64,7 +64,11 @@
             $parts = $line -split '\s+', 2
             if ($parts.Count -eq 2 -and ($parts[1] -eq $name -or $parts[1] -eq "*$name")) { $want = $parts[0].ToLower() }
         }
-        $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLower()
+        # .NET rather than Get-FileHash / Expand-Archive: Windows PowerShell started from PowerShell 7 inherits its
+        # PSModulePath and cannot load those script modules.
+        $stream = [IO.File]::OpenRead($file)
+        try { $hash = [Security.Cryptography.SHA256]::Create().ComputeHash($stream) } finally { $stream.Dispose() }
+        $got = -join ($hash | ForEach-Object { $_.ToString('x2') })
         if (-not $want -or $want -ne $got) { Die "checksum mismatch for $name (expected $want, got $got)" }
         return $file
     }
@@ -89,7 +93,8 @@
         $sums = Fetch 'SHA256SUMS'
         $zip = Verified $archive
         $x = Join-Path $tmp 'x'
-        Expand-Archive -LiteralPath $zip -DestinationPath $x
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $x)
         $exe = Join-Path $x 'klauds.exe'
         if (-not (Test-Path -LiteralPath $exe)) { Die 'unexpected archive layout' }
 

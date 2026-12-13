@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -104,6 +106,13 @@ func runInstaller(ctx context.Context, script string, env []string) (int, error)
 	name, args := "/bin/bash", []string{script}
 	if runtime.GOOS == goosWindows {
 		name, args = "powershell.exe", []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script}
+	}
+
+	if runtime.GOOS == goosWindows {
+		// PowerShell 7's PSModulePath breaks Windows PowerShell's own modules; unset, it uses its defaults.
+		env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+			return strings.HasPrefix(strings.ToUpper(kv), "PSMODULEPATH=")
+		})
 	}
 
 	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- the release's installer, checked against SHA256SUMS
