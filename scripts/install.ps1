@@ -24,7 +24,9 @@
     $base = if ($env:KLAUDS_BASE_URL) { $env:KLAUDS_BASE_URL }
             elseif ($version -eq 'latest') { "https://github.com/$repo/releases/latest/download" }
             else { "https://github.com/$repo/releases/download/$version" }
-    $local = [Environment]::GetFolderPath('LocalApplicationData')
+    # Where klauds looks for the shim too: LOCALAPPDATA, else the profile's AppData\Local.
+    $local = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
+    if (-not $local) { $local = Join-Path $env:USERPROFILE 'AppData\Local' }
     $dest = if ($env:KLAUDS_INSTALL_DIR) { $env:KLAUDS_INSTALL_DIR } else { Join-Path $local 'Klauds' }
     $bin = Join-Path $dest 'bin'
 
