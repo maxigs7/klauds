@@ -1,4 +1,4 @@
-# Go port of klauds (docs/plans/multiplatform.md). The bash/Python CLI in bin/ and lib/ is unaffected.
+# klauds: one Go binary, the CLI and (as klauds-route / claude) the router.
 GO       ?= go
 VERSION  ?= $(shell cat VERSION)-dev
 COMMIT   ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
@@ -6,8 +6,9 @@ DATE     ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 PKG      := github.com/maxigs7/klauds/internal/version
 LDFLAGS  := -s -w -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
 OUT      := build
+BIN_DIR  ?= $(HOME)/.local/bin
 
-.PHONY: help build router test integration cover lint fmt vuln tidy snapshot clean
+.PHONY: help build router install test integration cover lint fmt vuln tidy snapshot clean
 
 ## help: list targets
 help:
@@ -21,6 +22,13 @@ build:
 router: build
 	ln -sf klauds $(OUT)/klauds-route
 	ln -sf klauds $(OUT)/claude
+
+## install: link build/klauds and build/klauds-route into BIN_DIR (default ~/.local/bin) to use the clone
+install: router
+	mkdir -p $(BIN_DIR)
+	ln -sfn $(abspath $(OUT))/klauds $(BIN_DIR)/klauds
+	ln -sfn $(abspath $(OUT))/klauds-route $(BIN_DIR)/klauds-route
+	@echo "linked $(BIN_DIR)/klauds and $(BIN_DIR)/klauds-route; next: klauds setup"
 
 ## test: unit tests with the race detector, shuffled
 test:

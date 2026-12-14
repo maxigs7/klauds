@@ -130,27 +130,18 @@ func isTerminalFile(r any) bool {
 	return ok && isTTY(f)
 }
 
-// klaudsBin is the klauds setup runs for its steps: bin/klauds while it dispatches (KLAUDS_BIN), else this binary.
-func (a *App) klaudsBin() string {
-	if k := a.Getenv("KLAUDS_BIN"); k != "" {
-		return k
-	}
-
-	return a.Self
-}
-
 // statusKlauds is the klauds a status line should call: the one on PATH, else this one.
 func (a *App) statusKlauds() string {
 	if p, err := a.lookPath("klauds"); err == nil {
 		return p
 	}
 
-	return a.klaudsBin()
+	return a.Self
 }
 
 // runKlauds runs `klauds <args>` in the terminal (login opens the browser, sync prints its steps).
 func (a *App) runKlauds(ctx context.Context, args ...string) bool {
-	cmd := exec.CommandContext(ctx, a.klaudsBin(), args...) // #nosec G204 -- klauds itself with fixed subcommands
+	cmd := exec.CommandContext(ctx, a.Self, args...) // #nosec G204 -- klauds itself with fixed subcommands
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = a.Environ()
 

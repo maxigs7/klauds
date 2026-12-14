@@ -90,12 +90,12 @@ release is newer, and restarts it if it was running. The app checks for a new re
 **From a clone** (to work on klauds):
 
 ```bash
-./install.sh
+make install
 ```
 
-Links the clone's `bin/` into `~/.local/bin`, seeds `~/.config/klauds/{accounts,routes}` from the commented
-examples (kept if present) and, in a terminal, starts `klauds setup`. Update with `git pull`; the installer,
-`klauds update` and the app all leave a clone's links alone.
+Builds the clone into `build/` and links `build/klauds` and `build/klauds-route` into `~/.local/bin` (`BIN_DIR`
+to change it); run `klauds setup` after. Update with `git pull && make install`; the installer, `klauds update` and
+the app all leave a clone's links alone.
 
 ### Setup
 
@@ -147,10 +147,9 @@ on their own.
 
 ### Adding a host
 
-Write `lib/integrations/<host>.py` with `integrations(env) -> List[Integration]` and add it to `MODULES` in
-`lib/integrations/__init__.py`. An `Integration` (see `base.py`) has a `name`, a `title`, `notes` printed after
-it is applied, and `check()` / `apply(ctx)` / `remove(ctx)`; write files through `ctx.write_text` for backups
-and `--dry-run`. One module can register several hosts (see `vscode.py`).
+Implement `integration.Host` in `internal/integration/` (`Name`, `Title`, `Notes` printed after it is applied,
+`Check`, `Apply(ctx)`, `Remove(ctx)`) and add it to `All`. Write files through `ctx.WriteText` for backups and
+`--dry-run`, and announce changes with `ctx.Act`. One file can register several hosts (see `vscode.go`).
 
 ## Usage
 
@@ -371,89 +370,54 @@ Both never overwrite: identical files are skipped, differing ones are reported a
 
 | Tool | For | Install (macOS) |
 |---|---|---|
-| bash, `/usr/bin/python3` | the bash CLI in `bin/` and `lib/` (releases ship the Go binary) | `xcode-select --install` |
-| Swift toolchain | `menubar/` | Command Line Tools (same as above) |
-| ShellCheck | linting `bin/`, `lib/common.sh`, scripts | `brew install shellcheck` |
-| Go 1.26+ | the multiplatform port (`cmd/`, `internal/`) and its spikes (`spikes/`) | `brew install go` |
+| Go 1.26+ | the CLI (`cmd/`, `internal/`) | `brew install go` |
+| Swift toolchain | `menubar/` | `xcode-select --install` |
 | golangci-lint v2, GoReleaser, govulncheck, gosec | `make lint`, `make snapshot`, `make vuln`, gosec | `brew install golangci-lint goreleaser`, then `go install golang.org/x/vuln/cmd/govulncheck@latest` and `go install github.com/securego/gosec/v2/cmd/gosec@latest` |
-| Node.js, Bun | spike probes that reproduce how VS Code and Claude Code see the router and links | `brew install node oven-sh/bun/bun` |
+| ShellCheck | linting `scripts/`, `menubar/*.sh` | `brew install shellcheck` |
+| PowerShell 7 | running `scripts/install.ps1` off Windows | `brew install powershell` |
 | actionlint | linting `.github/workflows/` | `brew install actionlint` |
 | gh | releases (`scripts/release.sh --publish`), reading CI runs | `brew install gh` |
 
 ### Working on the CLI
 
-Run it from the clone without touching your real setup: `install.sh` takes `BIN_DIR` (where it links the commands)
-and every command takes `KLAUDS_HOME` (accounts, routes, state; default `~/.config/klauds`).
+One Go binary is the CLI and, run as `klauds-route` or `claude`, the router. The plan it was ported by is
+[docs/plans/multiplatform.md](docs/plans/multiplatform.md). `make help` lists the targets:
 
 ```bash
-BIN_DIR="$PWD/.dev/bin" KLAUDS_HOME="$PWD/.dev/config" KLAUDS_NO_SETUP=1 ./install.sh
-KLAUDS_HOME="$PWD/.dev/config" .dev/bin/klauds list
+make build        # build/klauds for this OS (version from VERSION + -dev)
+make router       # build/klauds plus build/klauds-route and build/claude (the router names)
+make install      # make router, then link klauds and klauds-route into BIN_DIR (default ~/.local/bin)
+make test         # go test -race -shuffle=on ./...
+make integration  # the built binary as router against a stub claude, and install / update from a local release
+make lint         # go vet + golangci-lint (.golangci.yml)
+make fmt          # gofumpt + goimports via golangci-lint
+make vuln         # govulncheck
+make tidy         # fails if go mod tidy changes go.mod / go.sum
+make snapshot     # GoReleaser cross-build of every target into dist-go/, nothing published
 ```
 
-`./install.sh` without those variables links the clone into `~/.local/bin` for real use (see [Install](#install)).
+Run it without touching your real setup: every command takes `KLAUDS_HOME` (accounts, routes, state; default
+`~/.config/klauds`).
+
+```bash
+make build
+KLAUDS_HOME="$PWD/.dev/config" build/klauds list
+PATH="$PWD/build:$PATH" command claude   # the router in one shell; `command` skips the claude() function
+```
 
 Checks before a commit:
 
 ```bash
-shellcheck -x -P SCRIPTDIR -e SC2088 bin/klauds bin/klauds-route lib/common.sh install.sh scripts/*.sh menubar/*.sh
-python3 -I -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' lib/*.py lib/integrations/*.py
+make test integration lint vuln tidy
+gosec -quiet ./...
+shellcheck -x -P SCRIPTDIR scripts/*.sh menubar/*.sh
 actionlint
 menubar/build.sh               # if menubar/ changed
 scripts/release.sh --cli-only  # packaging still works
 ```
 
-`SC2088` is excluded on purpose: `lib/common.sh` matches a literal `~/` to expand it itself. The Python check only
-parses (no `__pycache__` in the tree); there is no test suite yet.
-
-### Multiplatform port (in progress)
-
-The plan is in [docs/plans/multiplatform.md](docs/plans/multiplatform.md). The Go module lives at the repo root
-(`cmd/klauds`, `internal/`) next to the bash/Python CLI, which stays the shipped one until the cutover. `make help`
-lists the targets:
-
-```bash
-make build      # build/klauds for this OS (version from VERSION + -dev)
-make test       # go test -race -shuffle=on ./...
-make lint       # go vet + golangci-lint (.golangci.yml)
-make fmt        # gofumpt + goimports via golangci-lint
-make vuln       # govulncheck
-make tidy       # fails if go mod tidy changes go.mod / go.sum
-make snapshot   # GoReleaser cross-build of every target into dist-go/, nothing published
-make router     # build/klauds plus build/klauds-route and build/claude (the router names)
-make integration  # run the built binary as router against a stub claude
-```
-
-The Go router reads the same `accounts`, `routes` and markers as the bash one, and `go test` compares the two
-resolvers on shared fixtures (macOS and Linux). To try it in one shell only:
-
-```bash
-make router
-PATH="$PWD/build:$PATH" command claude   # `command` skips the claude() shell function klauds installs
-```
-
-Commands already ported to Go (`version`, `list`, `which`, `run`, `login`, `logout`, `status`, `add`, `pin`,
-`default`, `overview`, `usage`, `record-usage`, `statusline`, `integrations`, `integrate`, `doctor`, `sync`, `init-shared`, `share-history`, `import-history`, `move`, `remove`, `setup`, `update`) run in the Go binary when `KLAUDS_GO_BIN` points at it; unset, `bin/klauds` keeps them in bash. `go test`
-runs both on shared fixtures and compares output, errors, exit codes and written files.
-
-```bash
-make build
-KLAUDS_GO_BIN="$PWD/build/klauds" bin/klauds list
-```
-
 CI runs the same in `.github/workflows/go-test.yml` (Linux, macOS, Windows × Go 1.26 and stable, plus the snapshot),
 `go-lint.yml` and `go-security.yml` (govulncheck, gosec).
-
-Phase 0 checks its assumptions with
-throwaway spikes in `spikes/phase0/` (findings in `spikes/phase0/static/FINDINGS.md`):
-
-```bash
-spikes/phase0/run.sh           # builds the Go probes into spikes/phase0/out/ and runs what this OS can run
-spikes/phase0/run.sh --build   # build only
-```
-
-Every probe prints a `RESULT {json}` line; the run ends with the count of results that are not ok. The Windows-only
-probes (PowerShell, cmd, Ctrl+Break, the real Claude Code) run in `.github/workflows/spike-phase0.yml` on
-`windows-latest`, which also runs `run.sh` on Linux and macOS.
 
 ## Limits
 

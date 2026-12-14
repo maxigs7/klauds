@@ -355,12 +355,8 @@ func (a *App) hubState(p config.Paths) string {
 	return filepath.Join(p.UserHome, ".claude.json")
 }
 
-// claudeBin is the real claude: CA_CLAUDE_BIN from bin/klauds, else the PATH search the router does.
+// claudeBin is the real claude, found as the router finds it ("" when there is none).
 func (a *App) claudeBin() string {
-	if c := a.Getenv("CA_CLAUDE_BIN"); c != "" {
-		return c
-	}
-
 	c, err := route.FindClaude(a.Environ(), a.Self)
 	if err != nil {
 		return ""

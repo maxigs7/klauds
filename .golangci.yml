@@ -112,7 +112,6 @@ linters:
       - third_party$
       - testutils$
       - examples$
-      - spikes # throwaway phase 0 probes, own module
 
   settings:
     dupl:
@@ -157,4 +156,3 @@ formatters:
       - third_party$
       - builtin$
       - examples$
-      - spikes

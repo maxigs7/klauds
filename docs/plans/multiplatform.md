@@ -1,6 +1,6 @@
 # Multiplatform klauds (macOS, Windows, Linux) — plan
 
-Status: phases 0–5 done: releases ship the Go binary for macOS, Linux and Windows (from 0.3.0). Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
+Status: phases 0–5 and 7 done, phase 6 in part (activity, not limits): the repo is Go only and releases ship the Go binary for macOS, Linux and Windows (from 0.3.0). Branch: `plan/multiplatform`. Baseline: klauds 0.2.1 (`main` at ec8bf26).
 
 ## Goal
 
@@ -77,7 +77,7 @@ Each phase ends with something mergeable; bash/Python keep working until step 7.
 - **S6** What a running `claude` leaves in its config dir (lock / pid files) that `move`, `share-history` and `remove` can check for open sessions without `ps`; and what `claude auth logout` deletes on each OS.
 
 Output: a short findings section appended to this file; adjust the plan where an assumption fails.
-**Done:** see [Phase 0 findings](#phase-0-findings); probes in `spikes/phase0/`, CI `spike-phase0.yml`.
+**Done:** see [Phase 0 findings](#phase-0-findings); probes were in `spikes/phase0/` with CI `spike-phase0.yml` (removed in phase 7; see git history).
 
 ### 1. Scaffold
 
@@ -302,6 +302,16 @@ As built (activity; limits not started):
 
 Remove `bin/*` bash, `lib/*.py`, `lib/common.sh`, `install.sh` (replaced by `klauds install --dev` or a Makefile target); update README (per-OS install, hosts, limits).
 
+As built:
+
+- Removed `bin/`, `lib/`, `install.sh`, `spikes/` and `spike-phase0.yml`, and with them every parity test (the
+  `*parity*_test.go` files in `internal/cli` and `internal/route`, and the Python checks in `jsonc` and `hubsync`).
+  Accepted cost: `internal/cli` coverage went from 43% to 29%; the domain packages keep their own tests.
+- The env hooks only `bin/klauds` set are gone: `CA_ROUTER`, `CA_ROUTER_ON_PATH`, `CA_CLAUDE_BIN`, `KLAUDS_BIN`.
+  The router is the `klauds-route` next to the binary, claude is found as the router finds it, setup runs itself.
+- `make install` builds the router names and links `klauds` / `klauds-route` into `BIN_DIR` (`~/.local/bin`).
+- README: development is Go only; adding a host is an `integration.Host`.
+
 ### 8. Windows tray app
 
 Separate plan. Reads `klauds overview` like the Swift app; candidates: Go + systray, Wails, or .NET. Reuses the bot
@@ -310,7 +320,7 @@ logo (`menubar/icon/klauds.svg`) and the usage-filled tray icon idea from the ma
 ## Phase 0 findings
 
 Baseline: Claude Code 2.1.346, VS Code extension 2.1.345, GitHub Actions `windows-latest` / `ubuntu-latest` /
-`macos-latest` (run 48900054912: all probes ok). Static details in `spikes/phase0/static/FINDINGS.md`.
+`macos-latest` (run 48900054912: all probes ok). Static details were in `spikes/phase0/static/FINDINGS.md` (removed in phase 7; see git history).
 
 | Spike | Verdict | Evidence | Plan change |
 |---|---|---|---|

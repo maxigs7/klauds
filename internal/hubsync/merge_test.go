@@ -1,11 +1,6 @@
 package hubsync
 
 import (
-	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/maxigs7/klauds/internal/ojson"
@@ -118,107 +113,6 @@ func TestCommon(t *testing.T) {
 
 		if got != want {
 			t.Errorf("common %v = %s, want %s", tt.values, got, want)
-		}
-	}
-}
-
-const pyMerge = `
-import json, sys
-sys.path.insert(0, sys.argv[1])
-import claude_sync as cs
-out = []
-for c in json.loads(sys.stdin.buffer.read().decode("utf-8")):
-    a, b = c["a"], c["b"]
-    if c["op"] == "merge":
-        cs.merge_into(a, b); out.append(a)
-    elif c["op"] == "subtract":
-        out.append(cs.subtract(a, b))
-    elif c["op"] == "remove":
-        cs.remove_from(a, b); out.append(a)
-    else:
-        out.append(cs.common([a, b]))
-sys.stdout.buffer.write(json.dumps(out).encode("ascii"))
-`
-
-// TestMergeParityWithPython runs every pair of samples through claude_sync.py's merge helpers and these.
-func TestMergeParityWithPython(t *testing.T) {
-	t.Parallel()
-
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 not found")
-	}
-
-	lib, err := filepath.Abs(filepath.Join("..", "..", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	samples := []string{
-		`{}`, `{"a": 1}`, `{"a": 1.0, "b": [1, 2]}`, `{"b": [2, 3, {"k": 1}], "a": {"x": null}}`,
-		`{"a": {"x": 1, "y": [true]}, "c": "ñ"}`, `{"a": {"x": 2}, "b": [3, 1]}`, `{"c": "ñ", "b": [], "a": false}`,
-		`{"a": [1, [2]], "b": {"k": 1}}`, `{"a": [[2], 1], "b": {}}`,
-	}
-
-	type kase struct {
-		Op string          `json:"op"`
-		A  json.RawMessage `json:"a"`
-		B  json.RawMessage `json:"b"`
-	}
-
-	var cases []kase
-
-	for _, op := range []string{"merge", "subtract", "remove", "common"} {
-		for _, a := range samples {
-			for _, b := range samples {
-				cases = append(cases, kase{op, json.RawMessage(a), json.RawMessage(b)})
-			}
-		}
-	}
-
-	in, _ := json.Marshal(cases)
-
-	cmd := exec.CommandContext(t.Context(), python, "-I", "-c", pyMerge, lib) // #nosec G204 -- test driver
-	cmd.Stdin = strings.NewReader(string(in))
-	cmd.Stderr = os.Stderr
-
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
-
-	raw, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want, err := ojson.Decode(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	wl, _ := want.([]any)
-	if len(wl) != len(cases) {
-		t.Fatalf("python returned %d results for %d cases", len(wl), len(cases))
-	}
-
-	for i, c := range cases {
-		a, b := obj(t, string(c.A)), obj(t, string(c.B))
-
-		var got any
-
-		switch c.Op {
-		case "merge":
-			MergeInto(a, b)
-			got = a
-		case "subtract":
-			got = Subtract(a, b)
-		case "remove":
-			RemoveFrom(a, b)
-			got = a
-		default:
-			got = Common([]any{a, b})
-		}
-
-		if g, w := ojson.Compact(got), ojson.Compact(wl[i]); g != w {
-			t.Errorf("%s %s %s:\ngo     %s\npython %s", c.Op, c.A, c.B, g, w)
 		}
 	}
 }

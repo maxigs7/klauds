@@ -12,20 +12,11 @@ import (
 
 	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/integration"
-	"github.com/maxigs7/klauds/internal/route"
 )
 
-// integrationEnv is what hosts are wired to. bin/klauds passes CA_ROUTER, CA_ROUTER_ON_PATH and CA_CLAUDE_BIN
-// while it still dispatches these commands (it knows which router it installed); without them the router is the
-// klauds-route next to this binary, or the same file found on PATH.
+// integrationEnv is what hosts are wired to: the klauds-route next to this binary, or the same file found on PATH.
 func (a *App) integrationEnv(p config.Paths) (integration.Env, string) {
 	env := integration.Env{Home: p.UserHome, ConfigHome: p.Home, Getenv: a.Getenv, LookPath: a.lookPath}
-
-	if r := a.Getenv("CA_ROUTER"); r != "" {
-		env.Router, env.RouterOnPath = r, a.Getenv("CA_ROUTER_ON_PATH") == "1"
-
-		return env, a.Getenv("CA_CLAUDE_BIN")
-	}
 
 	name := "klauds-route"
 	if runtime.GOOS == goosWindows {
@@ -37,12 +28,7 @@ func (a *App) integrationEnv(p config.Paths) (integration.Env, string) {
 		env.Router, env.RouterOnPath = p, true
 	}
 
-	claude, err := route.FindClaude(a.Environ(), a.Self)
-	if err != nil {
-		claude = ""
-	}
-
-	return env, claude
+	return env, a.claudeBin()
 }
 
 // lookPath searches the App's PATH, not the process one, so fixtures control it.

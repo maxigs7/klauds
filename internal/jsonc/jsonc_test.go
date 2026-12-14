@@ -1,13 +1,8 @@
 package jsonc
 
 import (
-	"encoding/json"
 	"errors"
 	"maps"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -106,78 +101,6 @@ func run(o op) result {
 	}
 
 	return result{Out: out}
-}
-
-const pyDriver = `
-import json, sys
-sys.path.insert(0, sys.argv[1])
-from integrations import jsonc
-res = []
-for o in json.loads(sys.stdin.buffer.read().decode("utf-8")):  # not the console code page
-    try:
-        if o["op"] == "loads":
-            res.append({"out": "", "err": False, "value": jsonc.loads(o["text"])})
-        elif o["op"] == "set":
-            res.append({"out": jsonc.set_member(o["text"], o["key"], o["value"]), "err": False, "value": None})
-        else:
-            res.append({"out": jsonc.remove_member(o["text"], o["key"]), "err": False, "value": None})
-    except jsonc.JsoncError:
-        res.append({"out": "", "err": True, "value": None})
-sys.stdout.buffer.write(json.dumps(res).encode("ascii"))
-`
-
-// TestParityWithPython runs every operation through lib/integrations/jsonc.py and this package.
-func TestParityWithPython(t *testing.T) {
-	t.Parallel()
-
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 not found")
-	}
-
-	lib, err := filepath.Abs(filepath.Join("..", "..", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	in, _ := json.Marshal(ops())
-
-	cmd := exec.CommandContext(t.Context(), python, "-I", "-c", pyDriver, lib) // #nosec G204 -- test driver
-	cmd.Stdin = strings.NewReader(string(in))
-	cmd.Stderr = os.Stderr
-
-	raw, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var want []result
-	if err := json.Unmarshal(raw, &want); err != nil {
-		t.Fatal(err)
-	}
-
-	if len(want) != len(ops()) {
-		t.Fatalf("python returned %d results for %d operations", len(want), len(ops()))
-	}
-
-	errs := 0
-
-	for i, o := range ops() {
-		if want[i].Err {
-			errs++
-		}
-
-		got := run(o)
-		w := want[i]
-
-		if got.Err != w.Err || got.Out != w.Out || !Equal(got.Value, normalize(w.Value)) {
-			t.Errorf("%s %q on %q:\ngo     %+v\npython %+v", o.Op, o.Key, o.Text, got, w)
-		}
-	}
-
-	if errs == 0 || errs == len(want) {
-		t.Errorf("%d of %d operations failed in Python: the fixtures do not cover both outcomes", errs, len(want))
-	}
 }
 
 // TestRoundTrip checks that every edit re-parses to exactly the intended settings.

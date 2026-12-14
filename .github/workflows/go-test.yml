@@ -1,4 +1,4 @@
-# Go port (docs/plans/multiplatform.md, phase 1). The bash/Python CLI has no tests here.
+# Tests of the klauds Go module (unit, integration, GoReleaser snapshot) on Linux, macOS and Windows.
 name: go-test
 
 on:
