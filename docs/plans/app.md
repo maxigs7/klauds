@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: not started. Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: A0 done (macOS checked by hand; Windows and Linux built and packaged by CI, checked by hand in A2). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
@@ -110,17 +110,17 @@ Wails v3.1.0 (latest, 2026-11-01), read from the module source; the spike is `sp
 | Tray + panel | Confirmed in source | `SystemTray.AttachWindow(w).WindowOffset(n)`; with a window attached, left click toggles it (`ToggleWindow`), right click opens the menu. `WindowDebounce` for Windows. |
 | Linux click | Confirmed in source, to test by hand | The SNI `Activate` (primary click) carries x/y and positions the window there; hosts without it fall back to the screen center. A "Show panel" menu item covers hosts that only open the menu. |
 | Icon at runtime | Confirmed in source | `SetIcon([]byte)`, `SetTemplateIcon` (macOS), `SetDarkModeIcon`; the spike redraws a PNG every 3 s. |
-| Panel window | Confirmed in source | `Frameless`, `Hidden`, `AlwaysOnTop`, `HideOnFocusLost`, `HideOnEscape`, `Windows.HiddenOnTaskbar`; height set from the frontend through a service calling `SetSize` (spike: `ResizeObserver` → `FitHeight`). |
-| No Dock icon | Confirmed in source | `MacOptions.ActivationPolicy: ActivationPolicyAccessory`. The generated `Info.plist` has no `LSUIElement`: add it, or the Dock icon may show until the policy applies. |
+| Panel window | Confirmed in source | `Frameless`, `Hidden`, `AlwaysOnTop`, `HideOnFocusLost`, `HideOnEscape`, `Windows.HiddenOnTaskbar`; height set from the frontend through a service calling `SetSize` (spike: `ResizeObserver` → `FitHeight`). Measure the element that carries the padding: measuring the content inside it cut the panel short by the padding. |
+| No Dock icon | Confirmed in source | `MacOptions.ActivationPolicy: ActivationPolicyAccessory`. The generated `Info.plist` has no `LSUIElement`; the spike adds it so the Dock icon never shows, even before the policy applies. |
 | Launch at login | Confirmed in source | `app.Autostart.Enable/Disable/Status`: SMAppService (bundled .app, macOS 13+) or LaunchAgent, `HKCU\…\Run`, XDG `.desktop`. Same mechanisms the plan listed; no own code needed. |
 | Single instance | Confirmed in source | `Options.SingleInstance{UniqueID, OnSecondInstanceLaunch}`. |
 | Bindings | Confirmed by build | `wails3 build` generates TS from the services. Struct fields without `json` tags keep their Go names (`Enabled`, not `enabled`): tag every type the app exposes. |
 | CGO / runners | Confirmed in source | Windows builds without CGO by default (cross-compiles anywhere). macOS and Linux need CGO; an experimental CGO-free backend exists (`-tags purego`), not used. |
 | Linux deps | Confirmed in source | Default GTK4 + WebKitGTK 6.0 (`libgtk-4-dev libwebkitgtk-6.0-dev`); GTK3 + WebKit2GTK 4.1 with `-tags gtk3`. |
-| Packaging | Confirmed by CI (first run) | macOS: `.app` (8.7 MB binary, ad-hoc signed, min macOS 12) and `.dmg` (5.2 MB). Windows: `klauds-spike.exe` (10 MB, no CGO) and an NSIS installer (5.8 MB); MSIX also available. Linux: binary and AppImage built; deb failed on a template leftover (below), rpm / AUR not reached. |
-| Project name | Lesson | `wails3 init -n` writes the name into nfpm, NSIS, the `.desktop` file and MSIX; renaming later means editing each (the spike's deb broke on `./bin/app`). Init the real app with its final name. |
-| Runs on macOS | Confirmed | The packaged app starts and runs with the panel shown (`SPIKE_SHOW=1`), no errors logged. |
-| Manual checks | Pending | Click on the tray icon, panel position, grow / shrink, focus loss, template icon in light / dark, autostart toggle: on macOS, Windows, GNOME + AppIndicator and KDE. |
+| Packaging | Confirmed by CI | macOS: `.app` (8.7 MB binary, ad-hoc signed, min macOS 12) and `.dmg` (5.2 MB). Windows: `klauds-spike.exe` (10 MB, no CGO) and an NSIS installer (5.8 MB); MSIX also available. Linux: binary (9.8 MB), `.deb` (4.1 MB), `.rpm` (4.3 MB) and AppImage (80 MB: it bundles GTK and WebKit). Ship deb / rpm; the AppImage only if a distro without them asks. |
+| Project name | Lesson | `wails3 init -n` writes the name into `Info.plist` (`CFBundleExecutable`), nfpm, NSIS, the `.desktop` file and MSIX; renaming later means editing each. The spike's deb broke on `./bin/app` and its `.app` would not open ("executable is missing"). Init the real app with its final name. |
+| Manual checks, macOS | Confirmed | Packaged `.app` opened from Finder: click opens the panel under the icon and toggles it, panel grows and shrinks with its content, hides on focus loss and Esc, right-click menu, template icon follows the usage, launch at login on and off, no Dock icon. |
+| Manual checks, Windows / Linux | Moved to A2 | Same list on Windows, GNOME + AppIndicator and KDE, with the read-only app instead of the spike. |
 
 ### A1. Core: read path
 
@@ -129,7 +129,8 @@ Wails v3.1.0 (latest, 2026-11-01), read from the module source; the spike is `sp
 ### A2. Read-only app
 
 `cmd/klauds-app` with the panel, account cards, refresh loop, usage-filled tray icon, open config folder. Same
-look as KlaudsBar (bot logo `menubar/icon/klauds.svg`). Runs from a dev build on the three OSes.
+look as KlaudsBar (bot logo `menubar/icon/klauds.svg`). Runs from a dev build on the three OSes, where it also
+goes through the A0 manual checks (Windows, GNOME + AppIndicator, KDE). Delete `spikes/app` and its workflow.
 
 ### A3. Actions
 

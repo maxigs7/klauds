@@ -5,8 +5,10 @@
             <string>APPL</string>
         <key>CFBundleName</key>
             <string>Klauds Spike</string>
+        <key>LSUIElement</key>
+            <true/>
         <key>CFBundleExecutable</key>
-            <string>app</string>
+            <string>klauds-spike</string>
         <key>CFBundleIdentifier</key>
             <string>dev.klauds.spike</string>
         <key>CFBundleVersion</key>

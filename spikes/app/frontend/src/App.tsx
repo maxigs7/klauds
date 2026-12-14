@@ -19,9 +19,10 @@ function App() {
     return () => clearInterval(id)
   }, [])
 
-  // The panel follows its content, growing and shrinking (the KlaudsBar WindowFitter case).
+  // The panel follows its content, growing and shrinking (the KlaudsBar WindowFitter case). It measures #root,
+  // the element that carries the padding, not the content inside it.
   useEffect(() => {
-    const el = root.current
+    const el = root.current?.parentElement
     if (!el) return
     const fit = () => void SpikeService.FitHeight(Math.ceil(el.getBoundingClientRect().height))
     const observer = new ResizeObserver(fit)
