@@ -100,6 +100,27 @@ with AppIndicator, KDE):
 
 Done when each item has a verdict in a "A0 findings" section here, and the plan is adjusted where it fails.
 
+#### A0 findings
+
+Wails v3.1.0 (latest, 2026-11-01), read from the module source; the spike is `spikes/app`, built by
+`.github/workflows/app-spike.yml`.
+
+| Item | Verdict | Evidence |
+|---|---|---|
+| Tray + panel | Confirmed in source | `SystemTray.AttachWindow(w).WindowOffset(n)`; with a window attached, left click toggles it (`ToggleWindow`), right click opens the menu. `WindowDebounce` for Windows. |
+| Linux click | Confirmed in source, to test by hand | The SNI `Activate` (primary click) carries x/y and positions the window there; hosts without it fall back to the screen center. A "Show panel" menu item covers hosts that only open the menu. |
+| Icon at runtime | Confirmed in source | `SetIcon([]byte)`, `SetTemplateIcon` (macOS), `SetDarkModeIcon`; the spike redraws a PNG every 3 s. |
+| Panel window | Confirmed in source | `Frameless`, `Hidden`, `AlwaysOnTop`, `HideOnFocusLost`, `HideOnEscape`, `Windows.HiddenOnTaskbar`; height set from the frontend through a service calling `SetSize` (spike: `ResizeObserver` → `FitHeight`). |
+| No Dock icon | Confirmed in source | `MacOptions.ActivationPolicy: ActivationPolicyAccessory`. The generated `Info.plist` has no `LSUIElement`: add it, or the Dock icon may show until the policy applies. |
+| Launch at login | Confirmed in source | `app.Autostart.Enable/Disable/Status`: SMAppService (bundled .app, macOS 13+) or LaunchAgent, `HKCU\…\Run`, XDG `.desktop`. Same mechanisms the plan listed; no own code needed. |
+| Single instance | Confirmed in source | `Options.SingleInstance{UniqueID, OnSecondInstanceLaunch}`. |
+| Bindings | Confirmed by build | `wails3 build` generates TS from the services. Struct fields without `json` tags keep their Go names (`Enabled`, not `enabled`): tag every type the app exposes. |
+| CGO / runners | Confirmed in source | Windows builds without CGO by default (cross-compiles anywhere). macOS and Linux need CGO; an experimental CGO-free backend exists (`-tags purego`), not used. |
+| Linux deps | Confirmed in source | Default GTK4 + WebKitGTK 6.0 (`libgtk-4-dev libwebkitgtk-6.0-dev`); GTK3 + WebKit2GTK 4.1 with `-tags gtk3`. |
+| Packaging | macOS confirmed by build; others by CI | macOS: `.app` (10 MB, ad-hoc signed, min macOS 12) and `.dmg` (5.2 MB) from the generated Taskfile. Windows: NSIS (default) or MSIX. Linux: AppImage, deb, rpm, AUR. |
+| Runs on macOS | Confirmed | The packaged app starts and runs with the panel shown (`SPIKE_SHOW=1`), no errors logged. |
+| Manual checks | Pending | Click on the tray icon, panel position, grow / shrink, focus loss, template icon in light / dark, autostart toggle: on macOS, Windows, GNOME + AppIndicator and KDE. |
+
 ### A1. Core: read path
 
 `internal/core` with `Overview()`; `klauds overview` calls it (JSON unchanged, KlaudsBar keeps working).
