@@ -314,7 +314,7 @@ As built:
 
 ### 8. Windows tray app
 
-Separate plan. Reads `klauds overview` like the Swift app; candidates: Go + systray, Wails, or .NET. Reuses the bot
+Separate plan: [app.md](app.md), one tray app for macOS, Windows and Linux with Go + Wails v3. Reuses the bot
 logo (`menubar/icon/klauds.svg`) and the usage-filled tray icon idea from the macOS app.
 
 ## Phase 0 findings

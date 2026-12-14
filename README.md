@@ -52,6 +52,11 @@ Resolution order:
 
 ## Install
 
+> **1.0 is in alpha.** This README describes the Go version (1.0.0-alpha.N, pre-releases). The latest stable
+> release is still 0.2.x (bash, macOS only), and the commands below install it unless you pin the alpha:
+> `curl -fsSL https://github.com/maxigs7/klauds/releases/download/v1.0.0-alpha.1/klauds-install.sh | KLAUDS_VERSION=v1.0.0-alpha.1 bash`,
+> or on Windows `$env:KLAUDS_VERSION = 'v1.0.0-alpha.1'; irm https://github.com/maxigs7/klauds/releases/download/v1.0.0-alpha.1/install.ps1 | iex`.
+
 A release is a single binary for macOS (universal), Linux and Windows (amd64, arm64); it needs nothing else.
 
 **macOS, Linux** (recommended):
