@@ -19,7 +19,7 @@ enum Updates {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let tag = try decoder.decode(Release.self, from: data).tagName
         let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        return key(current).lexicographicallyPrecedes(key(latest)) ? latest : nil
+        return Version.older(current, latest) ? latest : nil
     }
 
     /// Replaces this app in place but leaves it running: killing it would cut the command off mid-way.
@@ -42,10 +42,5 @@ enum Updates {
             Actions.alert("Klauds was updated", "Open Klauds again to use the new version.")
         }
         NSApp.terminate(nil)
-    }
-
-    /// "0.10.2" -> [0, 10, 2]
-    private static func key(_ version: String) -> [Int] {
-        version.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
     }
 }
