@@ -47,21 +47,26 @@ echo "release $TAG assets in $DIST:"
 ls -l "$DIST"
 
 if [ "$publish" = 1 ]; then
+  # The installers default to the latest release; KLAUDS_VERSION pins them to this one (a pre-release is never latest).
   notes="Install the CLI on macOS or Linux:
 
 \`\`\`bash
-curl -fsSL https://github.com/maxigs7/klauds/releases/download/$TAG/klauds-install.sh | bash
+curl -fsSL https://github.com/maxigs7/klauds/releases/download/$TAG/klauds-install.sh | KLAUDS_VERSION=$TAG bash
 \`\`\`
 
 On Windows (PowerShell):
 
 \`\`\`powershell
-irm https://github.com/maxigs7/klauds/releases/download/$TAG/install.ps1 | iex
+\$env:KLAUDS_VERSION = '$TAG'; irm https://github.com/maxigs7/klauds/releases/download/$TAG/install.ps1 | iex
 \`\`\`
 
 Menu bar app (macOS): download **Klauds.dmg** and drag Klauds to Applications."
   if [ -z "${NOTARY_PROFILE:-}" ] && [ "$app" = 1 ]; then
     notes="$notes The app is not notarized: open it once from System Settings > Privacy & Security (Open Anyway)."
   fi
-  gh release create "$TAG" "$DIST"/* --title "klauds $VERSION" --notes "$notes" --verify-tag
+  # A version with a pre-release part (1.0.0-alpha.1) is published as a pre-release, so releases/latest
+  # (the installers' default, `klauds update`, the app's update check) keeps pointing at the last stable one.
+  prerelease=()
+  case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
+  gh release create "$TAG" "$DIST"/* --title "klauds $VERSION" --notes "$notes" --verify-tag ${prerelease[@]+"${prerelease[@]}"}
 fi

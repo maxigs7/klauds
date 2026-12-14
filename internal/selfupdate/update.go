@@ -131,20 +131,40 @@ func latestVersion(ctx context.Context, o Options) (string, error) {
 
 var digits = regexp.MustCompile(`\d+`)
 
-// Older compares versions by their numbers ("0.10.2" -> 0, 10, 2), as the bash CLI and the app do.
+// Older compares versions by their numbers ("0.10.2" -> 0, 10, 2), as the app does. A pre-release
+// ("1.0.0-alpha.1") is older than its release, and its own numbers only order pre-releases of the same
+// version; build metadata ("+abc") is ignored.
 func Older(a, b string) bool {
-	key := func(s string) []int {
-		var out []int
+	coreA, preA, isPreA := splitVersion(a)
+	coreB, preB, isPreB := splitVersion(b)
 
-		for _, d := range digits.FindAllString(s, -1) {
-			n, _ := strconv.Atoi(d)
-			out = append(out, n)
-		}
-
-		return out
+	if c := slices.Compare(coreA, coreB); c != 0 {
+		return c < 0
 	}
 
-	return slices.Compare(key(a), key(b)) < 0
+	if isPreA != isPreB {
+		return isPreA
+	}
+
+	return slices.Compare(preA, preB) < 0
+}
+
+func splitVersion(s string) (core, pre []int, isPre bool) {
+	s, _, _ = strings.Cut(s, "+")
+	c, p, isPre := strings.Cut(s, "-")
+
+	return numbers(c), numbers(p), isPre
+}
+
+func numbers(s string) []int {
+	var out []int
+
+	for _, d := range digits.FindAllString(s, -1) {
+		n, _ := strconv.Atoi(d)
+		out = append(out, n)
+	}
+
+	return out
 }
 
 var shortVersion = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>`)

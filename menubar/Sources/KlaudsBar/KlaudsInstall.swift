@@ -27,8 +27,8 @@ enum KlaudsInstall {
         guard let bundled, resolved.hasPrefix(managed.resolvingSymlinksInPath().path + "/") else { return .ready }
         // `klauds update` may have installed a newer release than this app carries: never downgrade it.
         let mine = version(bundled), theirs = version(managed)
-        if mine.lexicographicallyPrecedes(theirs) { return .ready }
-        if theirs.lexicographicallyPrecedes(mine) { return .outdated }
+        if Version.older(mine, theirs) { return .ready }
+        if Version.older(theirs, mine) { return .outdated }
         guard let a = read(bundled, ".bundle-id"), let b = read(managed, ".bundle-id") else { return .ready }
         return a == b ? .ready : .outdated
     }
@@ -65,8 +65,8 @@ enum KlaudsInstall {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// "0.10.2" -> [0, 10, 2]; a missing VERSION sorts first.
-    private static func version(_ dir: URL) -> [Int] {
-        (read(dir, "VERSION") ?? "").split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+    /// A missing VERSION sorts first.
+    private static func version(_ dir: URL) -> String {
+        read(dir, "VERSION") ?? ""
     }
 }

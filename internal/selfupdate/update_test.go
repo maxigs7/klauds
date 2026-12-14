@@ -28,7 +28,16 @@ func TestOlder(t *testing.T) {
 		{"0.3", "0.3.0", true},
 		{"dev", "0.3.0", true},
 		{"0", "0.1", true},
-		{"0.3.0-snapshot+abc", "0.3.0", false},
+		{"0.3.0-snapshot+abc", "0.3.0", true},
+		{"0.3.1-snapshot+abc", "0.3.0", false},
+		{"1.0.0-alpha.1", "1.0.0", true},
+		{"1.0.0", "1.0.0-alpha.1", false},
+		{"1.0.0-alpha.1", "1.0.0-alpha.2", true},
+		{"1.0.0-alpha.2", "1.0.0-alpha.1", false},
+		{"1.0.0-alpha.1", "1.0.0-alpha.1", false},
+		{"0.2.2", "1.0.0-alpha.1", true},
+		{"1.0.0-alpha.1", "0.2.2", false},
+		{"1.0.0+abc", "1.0.0", false},
 	}
 
 	for _, c := range cases {
