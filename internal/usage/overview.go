@@ -89,9 +89,17 @@ func (b Builder) Build(accounts []config.Account) Overview {
 	routes := readTable(b.Paths.Routes())
 	out := Overview{GeneratedAt: iso(now, nowT.Location()), ConfigHome: b.Paths.Home, Accounts: []AccountState{}}
 
+	// Status line records (cost, lines, limits), with tokens and the sessions without one from the transcripts.
+	byAccount := map[string][]record{}
+	for _, a := range accounts {
+		byAccount[a.Name] = loadRecords(Dir(b.Paths, a.Name), now)
+	}
+
+	withTranscripts(byAccount, b.transcriptSessions(accounts, now))
+
 	for _, a := range accounts {
 		dir := b.Paths.ConfigDir(a)
-		records := loadRecords(Dir(b.Paths, a.Name), now)
+		records := byAccount[a.Name]
 		email, org := identity(b.Paths, a)
 
 		st := AccountState{
