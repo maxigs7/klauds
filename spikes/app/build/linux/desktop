@@ -3,7 +3,7 @@ Version=1.0
 Name=Klauds Spike
 Comment=A app application
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/app %u
+Exec=/usr/local/bin/klauds-spike %u
 Terminal=false
 Type=Application
 Icon=app

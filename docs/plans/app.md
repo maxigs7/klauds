@@ -117,7 +117,8 @@ Wails v3.1.0 (latest, 2026-11-01), read from the module source; the spike is `sp
 | Bindings | Confirmed by build | `wails3 build` generates TS from the services. Struct fields without `json` tags keep their Go names (`Enabled`, not `enabled`): tag every type the app exposes. |
 | CGO / runners | Confirmed in source | Windows builds without CGO by default (cross-compiles anywhere). macOS and Linux need CGO; an experimental CGO-free backend exists (`-tags purego`), not used. |
 | Linux deps | Confirmed in source | Default GTK4 + WebKitGTK 6.0 (`libgtk-4-dev libwebkitgtk-6.0-dev`); GTK3 + WebKit2GTK 4.1 with `-tags gtk3`. |
-| Packaging | macOS confirmed by build; others by CI | macOS: `.app` (10 MB, ad-hoc signed, min macOS 12) and `.dmg` (5.2 MB) from the generated Taskfile. Windows: NSIS (default) or MSIX. Linux: AppImage, deb, rpm, AUR. |
+| Packaging | Confirmed by CI (first run) | macOS: `.app` (8.7 MB binary, ad-hoc signed, min macOS 12) and `.dmg` (5.2 MB). Windows: `klauds-spike.exe` (10 MB, no CGO) and an NSIS installer (5.8 MB); MSIX also available. Linux: binary and AppImage built; deb failed on a template leftover (below), rpm / AUR not reached. |
+| Project name | Lesson | `wails3 init -n` writes the name into nfpm, NSIS, the `.desktop` file and MSIX; renaming later means editing each (the spike's deb broke on `./bin/app`). Init the real app with its final name. |
 | Runs on macOS | Confirmed | The packaged app starts and runs with the panel shown (`SPIKE_SHOW=1`), no errors logged. |
 | Manual checks | Pending | Click on the tray icon, panel position, grow / shrink, focus loss, template icon in light / dark, autostart toggle: on macOS, Windows, GNOME + AppIndicator and KDE. |
 
