@@ -1,0 +1,82 @@
+# Phase A0 spike of the tray app (docs/plans/app.md): builds and packages spikes/app on each OS and uploads the
+# packages for a manual run. Throwaway, deleted with spikes/app.
+name: app-spike
+
+on:
+  push:
+    branches: ["feat/app-*"]
+    paths: ["spikes/app/**", .github/workflows/app-spike.yml]
+  pull_request:
+    paths: ["spikes/app/**", .github/workflows/app-spike.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WAILS_VERSION: v3.1.0
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            task: darwin:package:dmg
+            artifacts: spikes/app/bin/*.dmg
+          - os: windows-latest
+            task: windows:package
+            artifacts: |
+              spikes/app/bin/*.exe
+          - os: ubuntu-24.04
+            task: linux:package
+            artifacts: |
+              spikes/app/bin/*.AppImage
+              spikes/app/bin/*.deb
+              spikes/app/bin/*.rpm
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: spikes/app/go.mod
+          cache-dependency-path: spikes/app/go.sum
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Linux build deps (GTK4, WebKitGTK 6.0)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: NSIS
+        if: runner.os == 'Windows'
+        run: command -v makensis || choco install nsis -y --no-progress
+      - name: wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/"wails3@$WAILS_VERSION"
+      - name: doctor
+        run: wails3 doctor || true
+      - name: package
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then export PATH="$PATH:/c/Program Files (x86)/NSIS"; fi
+          wails3 task ${{ matrix.task }}
+      - name: sizes
+        run: ls -la bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: klauds-spike-${{ runner.os }}
+          path: ${{ matrix.artifacts }}
+          if-no-files-found: error
