@@ -1,0 +1,80 @@
+// Package core holds the use cases the klauds CLI and the tray app share: what a command does once its arguments
+// are known, returning typed results instead of printing them.
+package core
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/maxigs7/klauds/internal/config"
+	"github.com/maxigs7/klauds/internal/session"
+	"github.com/maxigs7/klauds/internal/usage"
+)
+
+// Klauds reads what it needs from the process through its fields; tests pin them.
+type Klauds struct {
+	Getenv func(string) string
+	// Now and Sessions pin the clock and the open-session count; nil means the real ones.
+	Now      func() time.Time
+	Sessions func(configDir string) int
+}
+
+// NoAccountsError is returned when the accounts file does not exist yet.
+type NoAccountsError struct {
+	File string
+}
+
+func (e *NoAccountsError) Error() string {
+	return fmt.Sprintf("missing %s (run `klauds setup`)", e.File)
+}
+
+func (e *NoAccountsError) Unwrap() error { return config.ErrNoAccounts }
+
+// Paths are the files klauds reads, from the environment.
+func (k Klauds) Paths() (config.Paths, error) { return config.PathsFromEnv(k.Getenv) }
+
+// Accounts is Paths plus the registered accounts; a missing accounts file is a NoAccountsError.
+func (k Klauds) Accounts() (config.Paths, []config.Account, error) {
+	p, err := k.Paths()
+	if err != nil {
+		return p, nil, err
+	}
+
+	accts, err := config.LoadAccounts(p)
+	if errors.Is(err, config.ErrNoAccounts) {
+		return p, nil, &NoAccountsError{File: p.Accounts()}
+	}
+
+	return p, accts, err
+}
+
+// Usage is the builder of the overview and the usage dashboard for p.
+func (k Klauds) Usage(p config.Paths) usage.Builder {
+	b := usage.Builder{Paths: p, Now: k.Now, Sessions: k.Sessions}
+	if b.Now == nil {
+		b.Now = time.Now
+	}
+
+	if b.Sessions == nil {
+		lister := session.NewLister()
+		b.Sessions = func(dir string) int {
+			s, _ := lister.Open(dir)
+
+			return len(s)
+		}
+	}
+
+	return b
+}
+
+// Overview is identity, open sessions, routes, plan limits and activity per account: `klauds overview` and the
+// tray app's panel.
+func (k Klauds) Overview() (usage.Overview, error) {
+	p, accts, err := k.Accounts()
+	if err != nil {
+		return usage.Overview{}, err
+	}
+
+	return k.Usage(p).Build(accts), nil
+}

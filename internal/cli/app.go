@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/maxigs7/klauds/internal/config"
+	"github.com/maxigs7/klauds/internal/core"
 	"github.com/maxigs7/klauds/internal/pathutil"
 )
 
@@ -46,22 +47,15 @@ func usageErr(format string, a ...any) error {
 	return &ExitError{Code: 2, Err: fmt.Errorf(format, a...)}
 }
 
-func (a *App) paths() (config.Paths, error) { return config.PathsFromEnv(a.Getenv) }
+// core is the use cases shared with the tray app, reading the same process state as the commands.
+func (a *App) core() core.Klauds {
+	return core.Klauds{Getenv: a.Getenv, Now: a.Now, Sessions: a.Sessions}
+}
+
+func (a *App) paths() (config.Paths, error) { return a.core().Paths() }
 
 // accounts is ca_require_config + the accounts file.
-func (a *App) accounts() (config.Paths, []config.Account, error) {
-	p, err := a.paths()
-	if err != nil {
-		return p, nil, err
-	}
-
-	accts, err := config.LoadAccounts(p)
-	if errors.Is(err, config.ErrNoAccounts) {
-		return p, nil, fmt.Errorf("missing %s (run `klauds setup`)", p.Accounts())
-	}
-
-	return p, accts, err
-}
+func (a *App) accounts() (config.Paths, []config.Account, error) { return a.core().Accounts() }
 
 // needAccount is need_account: the name must be given and registered.
 func needAccount(p config.Paths, accts []config.Account, args []string) (config.Account, error) {
