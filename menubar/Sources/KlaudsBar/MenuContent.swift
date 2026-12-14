@@ -36,6 +36,7 @@ struct MenuContent: View {
         .padding(12)
         .frame(width: 380)
         .background(shortcuts)
+        .background(GeometryReader { geometry in WindowFitter(height: geometry.size.height) })
         .onAppear { Task { await store.refresh() } }
     }
 
