@@ -112,6 +112,9 @@ func samePath(a, b, goos string) bool {
 	return a == b
 }
 
+// Latest is the version of o.Repo's latest release, without the "v" (pre-releases are not "latest").
+func Latest(ctx context.Context, o Options) (string, error) { return latestVersion(ctx, o) }
+
 func latestVersion(ctx context.Context, o Options) (string, error) {
 	b, err := get(ctx, o.Client, strings.TrimSuffix(o.APIBase, "/")+"/repos/"+o.Repo+"/releases/latest")
 	if err != nil {

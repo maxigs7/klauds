@@ -76,6 +76,16 @@ type Snapshot struct {
 	// Error is the message of a failed refresh; NeedsSetup is set when there are no accounts yet.
 	Error      string `json:"error"`
 	NeedsSetup bool   `json:"needsSetup"`
+	// Update is the last release check; nil before the first one.
+	Update *UpdateInfo `json:"update"`
+}
+
+// UpdateInfo is a release check: this build's version against the latest release's.
+type UpdateInfo struct {
+	Current string `json:"current"`
+	Latest  string `json:"latest"`
+	Newer   bool   `json:"newer"` // Latest is newer than Current
+	Error   string `json:"error"`
 }
 
 // FromUsage converts the overview klauds builds into the panel's; home expands "~" in routes.

@@ -21,9 +21,8 @@ import (
 var assets embed.FS
 
 const (
-	panelWidth      = 380
-	refreshInterval = 60 * time.Second
-	snapshotEvent   = "snapshot"
+	panelWidth    = 380
+	snapshotEvent = "snapshot"
 )
 
 func init() {
@@ -50,7 +49,12 @@ func newPanel() *Panel {
 
 	cli := tray.CLI(runtime.GOOS, binDir)
 
-	return &Panel{
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		configDir = home
+	}
+
+	p := &Panel{
 		core: core.Klauds{
 			Getenv:  os.Getenv,
 			Environ: func() []string { return env },
@@ -59,7 +63,11 @@ func newPanel() *Panel {
 			Self: cli,
 		},
 		home: home, cli: cli, env: env,
+		settingsFile: tray.SettingsFile(configDir), reset: make(chan struct{}, 1),
 	}
+	p.loadSettings()
+
+	return p
 }
 
 func main() {
@@ -117,10 +125,11 @@ func main() {
 		icon.WindowDebounce(200 * time.Millisecond)
 	}
 
-	panel.setIcon(nil)
+	panel.setIcon()
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go panel.loop()
+		go panel.updateLoop()
 	})
 
 	if err := app.Run(); err != nil {
