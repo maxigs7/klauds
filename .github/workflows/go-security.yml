@@ -20,6 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Linux deps of the tray app (GTK4, WebKitGTK 6.0; app/ builds with CGO)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
       - uses: golang/govulncheck-action@v1
         with:
           go-version-file: go.mod
@@ -28,6 +33,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: securego/gosec@v2.30.0
+      - uses: actions/setup-go@v7
         with:
-          args: ./...
+          go-version-file: go.mod
+      - name: Linux deps of the tray app (GTK4, WebKitGTK 6.0; app/ builds with CGO)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      # Not the securego/gosec action: its container has no GTK headers to type-check app/.
+      - run: go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+      - run: gosec ./...

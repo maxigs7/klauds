@@ -1,0 +1,158 @@
+// Package tray is the tray app's logic that needs no window: the overview as the panel shows it, the peak usage
+// and the tray icon. cmd glue in app/ binds it to Wails.
+package tray
+
+import (
+	"encoding/json"
+
+	"github.com/maxigs7/klauds/internal/usage"
+)
+
+// Overview is usage.Overview with plain types for the frontend: no raw JSON, no int/float tracking. Times are
+// RFC 3339 strings as klauds writes them.
+type Overview struct {
+	GeneratedAt string    `json:"generatedAt"`
+	ConfigHome  string    `json:"configHome"`
+	Accounts    []Account `json:"accounts"`
+	// Peak is the highest plan usage in percent over every account and live window, nil when none is known.
+	Peak *float64 `json:"peak"`
+}
+
+// Account is one account card.
+type Account struct {
+	Name             string   `json:"name"`
+	ConfigDir        string   `json:"configDir"`
+	IsDefault        bool     `json:"isDefault"`
+	Email            *string  `json:"email"`
+	Organization     *string  `json:"organization"`
+	Sessions         *int     `json:"sessions"`
+	Routes           []string `json:"routes"`
+	RecentDirs       []string `json:"recentDirs"`
+	SettingsOverride *string  `json:"settingsOverride"`
+	Limits           *Limits  `json:"limits"`
+	Activity         Activity `json:"activity"`
+}
+
+// Limits are the plan limits a session last reported.
+type Limits struct {
+	FiveHour  *Window `json:"fiveHour"`
+	SevenDay  *Window `json:"sevenDay"`
+	UpdatedAt string  `json:"updatedAt"`
+}
+
+// Window is one plan limit: used percent and when it resets.
+type Window struct {
+	Used        float64 `json:"used"`
+	ResetsAt    *string `json:"resetsAt"`
+	ResetPassed bool    `json:"resetPassed"`
+}
+
+// Activity is the account's recent sessions.
+type Activity struct {
+	Today      Totals  `json:"today"`
+	Week       Totals  `json:"week"`
+	LastActive *string `json:"lastActive"`
+}
+
+// Totals adds up the sessions of a period.
+type Totals struct {
+	Sessions     int     `json:"sessions"`
+	CostUSD      float64 `json:"costUsd"`
+	InputTokens  int64   `json:"inputTokens"`
+	OutputTokens int64   `json:"outputTokens"`
+	LinesAdded   int64   `json:"linesAdded"`
+	LinesRemoved int64   `json:"linesRemoved"`
+}
+
+// Snapshot is what the panel shows after a refresh: the overview, or why there is none.
+type Snapshot struct {
+	Overview *Overview `json:"overview"`
+	// Error is the message of a failed refresh; NeedsSetup is set when there are no accounts yet.
+	Error      string `json:"error"`
+	NeedsSetup bool   `json:"needsSetup"`
+}
+
+// FromUsage converts the overview klauds builds into the panel's.
+func FromUsage(o usage.Overview) Overview {
+	out := Overview{GeneratedAt: o.GeneratedAt, ConfigHome: o.ConfigHome, Accounts: make([]Account, 0, len(o.Accounts))}
+
+	for _, a := range o.Accounts {
+		acct := Account{
+			Name: a.Name, ConfigDir: a.ConfigDir, IsDefault: a.IsDefault,
+			Email: rawString(a.Email), Organization: rawString(a.Organization),
+			Sessions: a.Sessions, Routes: nonNil(a.Routes), RecentDirs: nonNil(a.RecentDirs),
+			SettingsOverride: a.SettingsOverride,
+			Activity: Activity{
+				Today: totals(a.Activity.Today), Week: totals(a.Activity.Week), LastActive: a.Activity.LastActive,
+			},
+		}
+
+		if l := a.Limits; l != nil {
+			acct.Limits = &Limits{FiveHour: window(l.FiveHour), SevenDay: window(l.SevenDay), UpdatedAt: l.UpdatedAt}
+		}
+
+		out.Accounts = append(out.Accounts, acct)
+	}
+
+	out.Peak = peak(out.Accounts)
+
+	return out
+}
+
+// peak is KlaudsBar's Store.peakUsage: windows that reset since they were seen say nothing about usage now.
+func peak(accounts []Account) *float64 {
+	var best *float64
+
+	for _, a := range accounts {
+		if a.Limits == nil {
+			continue
+		}
+
+		for _, w := range []*Window{a.Limits.FiveHour, a.Limits.SevenDay} {
+			if w == nil || w.ResetPassed {
+				continue
+			}
+
+			if best == nil || w.Used > *best {
+				used := w.Used
+				best = &used
+			}
+		}
+	}
+
+	return best
+}
+
+func window(w *usage.Window) *Window {
+	if w == nil {
+		return nil
+	}
+
+	return &Window{Used: w.Used.F, ResetsAt: w.ResetsAt, ResetPassed: w.ResetPassed}
+}
+
+func totals(t usage.Totals) Totals {
+	return Totals{
+		Sessions: t.Sessions, CostUSD: t.CostUSD.F,
+		InputTokens: int64(t.InputTokens.F), OutputTokens: int64(t.OutputTokens.F),
+		LinesAdded: int64(t.LinesAdded.F), LinesRemoved: int64(t.LinesRemoved.F),
+	}
+}
+
+// rawString reads a JSON string; null, a missing value or anything else is nil.
+func rawString(raw json.RawMessage) *string {
+	var s *string
+	if json.Unmarshal(raw, &s) != nil {
+		return nil
+	}
+
+	return s
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+
+	return s
+}

@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}
+      - name: Linux deps of the tray app (GTK4, WebKitGTK 6.0; app/ builds with CGO)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
       - name: go mod tidy is clean
         shell: bash
         run: |

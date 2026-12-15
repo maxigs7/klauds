@@ -1,0 +1,9 @@
+.task
+.wails
+bin
+frontend/node_modules
+frontend/bindings
+# frontend/dist is embedded by main.go, so go build ./... needs the folder: keep dist/.gitkeep, which vite copies
+# back from public/.gitkeep on each build, and ignore the build output.
+frontend/dist/*
+!frontend/dist/.gitkeep
