@@ -15,3 +15,6 @@ func powershellHosts(env Env) []Host {
 
 	return []Host{pwshShell(env, "pwsh", "PowerShell", filepath.Join(base, "powershell", "Microsoft.PowerShell_profile.ps1"), "pwsh")}
 }
+
+// AddUserPath puts dir on the user's PATH; outside Windows the installers link klauds into ~/.local/bin instead.
+func AddUserPath(string) error { return nil }

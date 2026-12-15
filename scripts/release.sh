@@ -2,6 +2,9 @@
 # Builds the release assets into dist/ (fixed names, so .../releases/latest/download/<name> works):
 #   klauds_<os>_<arch>.tar.gz / .zip   the Go binary for each OS (darwin: universal, "all"), README, LICENSE, VERSION
 #   Klauds.dmg                         the menu bar app (embeds the darwin binary)
+#   KlaudsApp.dmg, KlaudsApp-windows-amd64-setup.exe, klauds-app_amd64.deb, klauds-app_x86_64.rpm
+#                                      the Klauds app, built by scripts/release-app.sh into dist-app/ (the release
+#                                      workflow builds Windows and Linux on their runners); included when present
 #   klauds-install.sh, install.ps1     the installers (macOS / Linux, Windows)
 #   SHA256SUMS
 #
@@ -42,6 +45,10 @@ if [ "$app" = 1 ]; then
   cp "menubar/dist/Klauds-$VERSION.dmg" "$DIST/Klauds.dmg"
 fi
 
+if [ -d dist-app ] && [ -n "$(ls -A dist-app)" ]; then
+  cp dist-app/* "$DIST/"
+fi
+
 (cd "$DIST" && shasum -a 256 -- * > SHA256SUMS)
 echo "release $TAG assets in $DIST:"
 ls -l "$DIST"
@@ -60,7 +67,11 @@ On Windows (PowerShell):
 \$env:KLAUDS_VERSION = '$TAG'; irm https://github.com/maxigs7/klauds/releases/download/$TAG/install.ps1 | iex
 \`\`\`
 
-Menu bar app (macOS): download **Klauds.dmg** and drag Klauds to Applications."
+Menu bar app (macOS): download **Klauds.dmg** and drag Klauds to Applications.
+
+The new Klauds app (alpha, macOS / Windows / Linux; it replaces the menu bar app later): **KlaudsApp.dmg**,
+**KlaudsApp-windows-amd64-setup.exe**, **klauds-app_amd64.deb** or **klauds-app_x86_64.rpm**. It installs the klauds
+CLI on first run; \`klauds update\` updates it on macOS and Windows."
   if [ -z "${NOTARY_PROFILE:-}" ] && [ "$app" = 1 ]; then
     notes="$notes The app is not notarized: open it once from System Settings > Privacy & Security (Open Anyway)."
   fi

@@ -295,3 +295,62 @@ func TestLatest(t *testing.T) {
 		t.Error("Latest without a release should fail")
 	}
 }
+
+func writeDesktop(t *testing.T, dir, version string) string {
+	t.Helper()
+
+	app := filepath.Join(dir, "Klauds (new).app")
+	tree := filepath.Join(app, "Contents", "Resources", "klauds")
+
+	if err := os.MkdirAll(tree, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	plist := "<dict>\n  <key>CFBundleIdentifier</key>\n  <string>" + DesktopID + "</string>\n</dict>\n"
+	if err := os.WriteFile(filepath.Join(app, "Contents", "Info.plist"), []byte(plist), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(tree, "VERSION"), []byte(version+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return app
+}
+
+// TestUpdateDesktop: the Wails app is found by its bundle identifier and passed to the installer; KlaudsBar's
+// Klauds.app is not mistaken for it.
+func TestUpdateDesktop(t *testing.T) {
+	t.Parallel()
+
+	srv := release{tag: "v0.3.0", script: "x"}.serve(t)
+	r := newRun(t, srv, "0.3.0")
+	r.opts.GOOS = "darwin"
+	apps := filepath.Join(r.opts.UserHome, "Applications")
+	writeApp(t, apps, "0.3.0")
+	desktop := writeDesktop(t, apps, "0.2.1")
+
+	code, err := Update(t.Context(), r.opts)
+	if err != nil || code != 3 {
+		t.Fatalf("code %d, err %v", code, err)
+	}
+
+	want := "klauds 0.3.0 is up to date\nKlauds.app 0.3.0 is up to date\nKlauds app 0.2.1 -> 0.3.0\n"
+	if r.out.String() != want {
+		t.Errorf("out %q, want %q", r.out.String(), want)
+	}
+
+	if !slices.Contains(r.ranEnv, "KLAUDS_DESKTOP="+desktop) || slices.ContainsFunc(r.ranEnv, func(kv string) bool {
+		return strings.HasPrefix(kv, "KLAUDS_APP=")
+	}) {
+		t.Errorf("env %q", r.ranEnv)
+	}
+
+	current := newRun(t, srv, "0.3.0")
+	current.opts.GOOS = "darwin"
+	current.opts.Desktop = writeDesktop(t, t.TempDir(), "0.3.0")
+
+	if code, err := Update(t.Context(), current.opts); err != nil || code != 0 || current.installerCalls != 0 {
+		t.Errorf("current desktop: code %d, err %v, installer ran %d times", code, err, current.installerCalls)
+	}
+}

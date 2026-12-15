@@ -11,6 +11,8 @@ import { ago, errorText } from './format'
 const ALL = ''
 /** The key of the CLI update. */
 const UPDATE = 'update'
+/** The key of the bundled CLI install. */
+const INSTALL_CLI = 'install-cli'
 const NOTICE_MS = 3_000
 
 type Sheet = { kind: 'report'; report: Report } | { kind: 'confirm'; confirm: Confirm }
@@ -22,11 +24,13 @@ function App() {
   const [notices, setNotices] = useState<Readonly<Record<string, string>>>({})
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [selfUpdates, setSelfUpdates] = useState(false)
   const [, setTick] = useState(0)
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     void Panel.Snapshot().then((s) => setSnapshot((current) => current ?? s))
+    void Panel.SelfUpdates().then(setSelfUpdates)
     const off = Events.On('snapshot', (event) => setSnapshot(event.data))
     // "updated … ago" and "resets in …" move with the clock between refreshes.
     const id = setInterval(() => setTick((n) => n + 1), 15_000)
@@ -126,13 +130,34 @@ function App() {
         <div className="notice setup">
           <span>
             klauds {update.latest} is available (this is {update.current}).
+            {selfUpdates && ' Klauds restarts when it is installed.'}
           </span>
           <button
-            onClick={() => actions.report(UPDATE, () => Panel.UpdateCLI())}
+            onClick={() => actions.report(UPDATE, () => Panel.Update())}
             disabled={actions.busy(UPDATE)}
-            title="Runs klauds update: installs the latest CLI (and KlaudsBar, if installed)"
+            title={
+              selfUpdates
+                ? 'Runs klauds update: installs the latest CLI and this app'
+                : 'Runs klauds update: installs the latest CLI (update this app with your package manager)'
+            }
           >
-            {actions.busy(UPDATE) ? 'Updating…' : 'Update CLI'}
+            {actions.busy(UPDATE) ? 'Updating…' : selfUpdates ? 'Update' : 'Update CLI'}
+          </button>
+        </div>
+      )}
+
+      {(snapshot?.cli === 'missing' || snapshot?.cli === 'outdated') && (
+        <div className="notice setup">
+          <span>
+            {snapshot.cli === 'missing'
+              ? 'The klauds command is not installed. Klauds carries it and can install it for your account.'
+              : 'This app carries a newer klauds than the one installed.'}
+          </span>
+          <button
+            onClick={() => actions.report(INSTALL_CLI, () => Panel.InstallCLI())}
+            disabled={actions.busy(INSTALL_CLI)}
+          >
+            {actions.busy(INSTALL_CLI) ? 'Installing…' : snapshot.cli === 'missing' ? 'Install' : 'Update'}
           </button>
         </div>
       )}

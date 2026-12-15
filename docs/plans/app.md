@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: A0 to A3 done, A4 built (Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: A0 to A4 done, A5 built (not released yet; Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
@@ -228,6 +228,27 @@ As built (the bundled CLI and the app's own update moved to A5, which ships the 
   `.dmg`, as KlaudsBar's `KlaudsInstall`; deb / rpm / NSIS can install it themselves), and the app's own update:
   `selfupdate` and the installers learn the new app, so Update installs the app and the CLI together again.
 
+As built (decisions: both apps ship until A6; the app is "Klauds"; macOS universal, Windows and Linux amd64;
+Windows unsigned):
+- Assets, beside KlaudsBar's `Klauds.dmg`: `KlaudsApp.dmg` (holds `Klauds (new).app`, so it never replaces
+  KlaudsBar's `Klauds.app` before A6), `KlaudsApp-windows-amd64-setup.exe` (NSIS, per user in
+  `%LOCALAPPDATA%\Programs\Klauds`, no UAC), `klauds-app_amd64.deb`, `klauds-app_x86_64.rpm`. Built by
+  `scripts/release-app.sh <os>`: the release workflow runs it on Windows and Linux runners, uploads, and the macOS job
+  (which signs and notarizes as for KlaudsBar) builds the macOS one and publishes everything with one `SHA256SUMS`.
+- Bundled CLI: `app/build/bundlecli` builds the tree the packages carry (`bin/klauds`, universal on macOS, README,
+  LICENSE, VERSION, `.bundle-id`): `Contents/Resources/klauds`, `klauds\` next to the exe,
+  `/usr/local/lib/klauds-app/klauds`. `tray.CLIState` compares it with the installed CLI (KlaudsInstall's rules: never
+  a klauds outside the managed folder, never a downgrade); the panel offers Install / Update, and `tray.InstallCLI`
+  copies it into the managed folder file by file (a running `klauds.exe` is renamed aside), makes `klauds-route` and
+  the links (`~/.local/bin`; on Windows the hard link, the shim if any, and the user PATH).
+- Updates: `klauds update` also updates the app (`KLAUDS_DESKTOP`, else found by bundle id `dev.klauds.app` in
+  `/Applications` / `~/Applications`, or the per-user Windows install), its version being its bundled CLI's.
+  `klauds-install.sh` swaps the `.app` in from `KlaudsApp.dmg`, `install.ps1` runs the setup with `/S`; both quit a
+  running app and start it again. From the app, Update runs `klauds update` detached (it outlives the app) and logs
+  to a file. A deb / rpm install is the package manager's: there the app updates the CLI only.
+- Not built: an AppImage (Wails' needs linuxdeploy to carry GTK4 / WebKitGTK; packages cover Linux for now), arm64
+  for Windows and Linux, Windows signing, `release.sh` still builds KlaudsBar (until A6).
+
 ### A6. Cutover
 
 The app matches KlaudsBar on macOS (checklist from the Features table, run by hand). Delete `menubar/`, release
@@ -244,6 +265,6 @@ The app matches KlaudsBar on macOS (checklist from the Features table, run by ha
 ## Open questions
 
 - Linux: if the tray click is not delivered, is a menu item "Show Klauds" enough, or is a normal window better?
-- Windows code signing: none for the alpha (SmartScreen warning) or a certificate before 1.0.0?
+- Windows code signing: none for the alpha (decided in A5: SmartScreen warns); a certificate before 1.0.0?
 - Does the app need the CLI on `PATH` at all on Windows, or only `klauds-route` for the shims?
 - Minimum OS versions (KlaudsBar: macOS 14).

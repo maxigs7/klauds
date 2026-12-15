@@ -78,6 +78,8 @@ type Snapshot struct {
 	NeedsSetup bool   `json:"needsSetup"`
 	// Update is the last release check; nil before the first one.
 	Update *UpdateInfo `json:"update"`
+	// CLI is the bundled klauds against the installed one: CLIReady, CLIMissing or CLIOutdated.
+	CLI string `json:"cli"`
 }
 
 // UpdateInfo is a release check: this build's version against the latest release's.

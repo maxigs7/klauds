@@ -153,17 +153,31 @@ tasks:
   generate:deb:
     summary: Creates a deb package
     cmds:
+      - task: generate:cli
       - wails3 tool package -name "{{.APP_NAME}}" -format deb -config ./build/linux/nfpm/nfpm.yaml -out {{.ROOT_DIR}}/bin
+    env:
+      KLAUDS_VERSION: '{{.VERSION}}'
 
   generate:rpm:
     summary: Creates a rpm package
     cmds:
+      - task: generate:cli
       - wails3 tool package -name "{{.APP_NAME}}" -format rpm -config ./build/linux/nfpm/nfpm.yaml -out {{.ROOT_DIR}}/bin
+    env:
+      KLAUDS_VERSION: '{{.VERSION}}'
+
+  generate:cli:
+    summary: Builds the klauds CLI the packages carry (installed on first run)
+    cmds:
+      - go run ./build/bundlecli -out "{{.ROOT_DIR}}/{{.BIN_DIR}}/klauds" -goos linux -arch {{.ARCH | default ARCH}}
 
   generate:aur:
     summary: Creates a arch linux packager package
     cmds:
+      - task: generate:cli
       - wails3 tool package -name "{{.APP_NAME}}" -format archlinux -config ./build/linux/nfpm/nfpm.yaml -out {{.ROOT_DIR}}/bin
+    env:
+      KLAUDS_VERSION: '{{.VERSION}}'
 
   generate:dotdesktop:
     summary: Generates a `.desktop` file

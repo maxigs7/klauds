@@ -93,6 +93,13 @@ Section
     
     !insertmacro wails.files
 
+    !ifdef ARG_KLAUDS_DIR
+        # The klauds CLI the app installs on first run (internal/tray BundledCLI).
+        SetOutPath "$INSTDIR\klauds"
+        File /r "${ARG_KLAUDS_DIR}\*.*"
+        SetOutPath $INSTDIR
+    !endif
+
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 

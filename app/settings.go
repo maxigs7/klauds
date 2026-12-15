@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/maxigs7/klauds/internal/integration"
 	"github.com/maxigs7/klauds/internal/selfupdate"
 	"github.com/maxigs7/klauds/internal/tray"
 	"github.com/maxigs7/klauds/internal/version"
@@ -97,25 +99,94 @@ func (p *Panel) CheckForUpdate() tray.UpdateInfo {
 	return *p.update
 }
 
-// UpdateCLI runs `klauds update`: the release installer replaces the CLI (and KlaudsBar if it is installed). This
-// app is not updated yet; its packages come with the releases (docs/plans/app.md, A5).
-func (p *Panel) UpdateCLI() tray.Report {
+// Update runs `klauds update`. The release installer replaces the CLI (and KlaudsBar if it is installed) and, when
+// this is a packaged app it can replace (a macOS bundle, the Windows install), this app too: then it
+// quits the app and starts the new one, so the installer runs detached and logs to a file. A deb / rpm install is
+// updated by its package manager.
+func (p *Panel) Update() tray.Report {
 	const title = "Update klauds"
 
 	if _, err := os.Stat(p.cli); err != nil {
 		return tray.NewReport(title, "", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
+	env := []string{"KLAUDS_APP_RELAUNCH=0"}
+	if self := p.selfPath(); self != "" {
+		env = []string{"KLAUDS_APP_RELAUNCH=1", "KLAUDS_DESKTOP=" + self}
+	}
+
+	logFile, err := os.CreateTemp("", "klauds-update-*.log")
+	if err != nil {
+		return tray.NewReport(title, "", err)
+	}
+	defer func() { _ = os.Remove(logFile.Name()) }()
+
 	cmd := exec.CommandContext(ctx, p.cli, "update") // #nosec G204 -- the installed klauds, fixed argv
-	cmd.Env, cmd.Dir = slices.Concat(p.env, []string{"KLAUDS_APP_RELAUNCH=0"}), p.home
-	out, err := cmd.CombinedOutput()
+	cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = slices.Concat(p.env, env), p.home, logFile, logFile
+	detach(cmd) // the installer quits this app: it must outlive it
+
+	err = cmd.Run()
+	_ = logFile.Close()
 
 	go p.checkUpdate()
 
-	return tray.NewReport(title, string(out), err)
+	return tray.NewReport(title, readFile(logFile.Name()), err)
+}
+
+// selfPath is what the installers replace to update this app, "" when they cannot (a dev build, a deb / rpm).
+func (p *Panel) selfPath() string {
+	if p.bundled == "" {
+		return ""
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+
+	switch runtime.GOOS {
+	case "darwin":
+		return filepath.Dir(filepath.Dir(filepath.Dir(exe))) // <bundle>.app/Contents/MacOS/klauds-app
+	case "windows":
+		return exe
+	default:
+		return ""
+	}
+}
+
+// SelfUpdates reports whether Update also updates this app.
+func (p *Panel) SelfUpdates() bool { return p.selfPath() != "" }
+
+// InstallCLI installs the klauds this app carries where the installers put it (and, on Windows, puts its folder on
+// the user PATH, as install.ps1 does).
+func (p *Panel) InstallCLI() tray.Report {
+	const title = "Install klauds"
+
+	err := tray.InstallCLI(runtime.GOOS, p.bundled, p.managed, p.binDir)
+	if err == nil {
+		err = integration.AddUserPath(p.binDir)
+	}
+
+	text := ""
+	if err == nil {
+		text = "Installed klauds " + strings.TrimSpace(readFile(filepath.Join(p.managed, "VERSION"))) + " in " + p.managed
+		if runtime.GOOS != "windows" {
+			text += ", linked into " + p.binDir
+		}
+	}
+
+	go p.refresh()
+
+	return tray.NewReport(title, text, err)
+}
+
+func readFile(path string) string {
+	b, _ := os.ReadFile(path) // #nosec G304 -- the installed CLI's VERSION
+
+	return string(b)
 }
 
 // updateLoop checks for a release at start and every updateEvery while the settings allow it.

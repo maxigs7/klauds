@@ -20,9 +20,13 @@ type Panel struct {
 	home   string   // working folder of terminals and claude runs
 	cli    string   // the installed klauds CLI
 	env    []string // environment of the terminals the panel opens
-	app    *application.App
-	window *application.WebviewWindow
-	icon   *application.SystemTray
+	binDir string   // where the installers link klauds (on Windows, the managed bin folder itself)
+
+	bundled string // the CLI tree this build carries, "" for none (a dev build)
+	managed string // the installers' folder, where the bundled CLI is installed
+	app     *application.App
+	window  *application.WebviewWindow
+	icon    *application.SystemTray
 
 	settingsFile string
 	reset        chan struct{} // restarts the refresh timer after a settings change
@@ -43,6 +47,7 @@ func (p *Panel) Snapshot() tray.Snapshot {
 
 	snap := p.last
 	snap.Update = p.update
+	snap.CLI = tray.CLIState(p.bundled, p.managed, p.cli)
 
 	return snap
 }

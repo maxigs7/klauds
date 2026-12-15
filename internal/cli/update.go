@@ -35,7 +35,7 @@ func newUpdateCmd(app *App) *cobra.Command {
 			code, err := selfupdate.Update(cmd.Context(), selfupdate.Options{
 				Self: app.Self, Managed: managed, Repo: app.getenvOr("KLAUDS_REPO", "maxigs7/klauds"),
 				APIBase: app.getenvOr("KLAUDS_API_URL", "https://api.github.com"), BaseURL: app.Getenv("KLAUDS_BASE_URL"),
-				Current: version.Version, App: app.Getenv("KLAUDS_APP"), UserHome: app.userHome(), GOOS: runtime.GOOS,
+				Current: version.Version, App: app.Getenv("KLAUDS_APP"), Desktop: app.Getenv("KLAUDS_DESKTOP"), UserHome: app.userHome(), GOOS: runtime.GOOS,
 				Check: check, Client: http.DefaultClient, Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr(),
 				Environ: app.Environ(), Run: runInstaller,
 			})

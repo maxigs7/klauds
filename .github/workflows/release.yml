@@ -1,6 +1,7 @@
 # Push a tag that matches VERSION (git tag v0.3.0 && git push origin v0.3.0) to publish a release: the Go binary
-# for each OS (GoReleaser archives), Klauds.dmg, klauds-install.sh, install.ps1 and SHA256SUMS (see scripts/release.sh).
-# One macOS job builds everything (Go cross-compiles; the app needs Xcode), so one SHA256SUMS covers all assets.
+# for each OS (GoReleaser archives), Klauds.dmg (KlaudsBar), the Klauds app's packages, klauds-install.sh,
+# install.ps1 and SHA256SUMS (see scripts/release.sh). The app's Windows and Linux packages are built on their
+# runners (scripts/release-app.sh); the macOS job builds the rest and publishes, so one SHA256SUMS covers all assets.
 #
 # Optional Developer ID signing + notarization (otherwise the app is ad-hoc signed). Repository secrets:
 #   DEVELOPER_ID_P12_BASE64   base64 of the exported "Developer ID Application" certificate (.p12)
@@ -16,8 +17,60 @@ on:
 permissions:
   contents: write
 
+env:
+  WAILS_VERSION: v3.1.0
+
 jobs:
+  app:
+    name: app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Linux build deps (GTK4, WebKitGTK 6.0)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: NSIS
+        if: runner.os == 'Windows'
+        run: command -v makensis || choco install nsis -y --no-progress
+      - name: wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/"wails3@$WAILS_VERSION"
+      - name: Tag matches VERSION
+        run: |
+          want="v$(cat VERSION)"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME != $want (VERSION)"; exit 1; }
+      - name: Build
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            export PATH="$PATH:/c/Program Files (x86)/NSIS"
+            scripts/release-app.sh windows
+          else
+            scripts/release-app.sh linux
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ runner.os }}
+          path: dist-app/*
+          if-no-files-found: error
+
   release:
+    needs: app
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +83,14 @@ jobs:
         with:
           version: "~> v2"
           install-only: true
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/"wails3@$WAILS_VERSION"
 
       - name: Tag matches VERSION
         run: |
@@ -66,6 +127,15 @@ jobs:
             echo "NOTARY_PROFILE=klauds" >> "$GITHUB_ENV"
             echo "NOTARY_KEYCHAIN=$kc" >> "$GITHUB_ENV"
           fi
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: app-*
+          path: dist-app
+          merge-multiple: true
+
+      - name: Klauds app (macOS)
+        run: scripts/release-app.sh darwin
 
       - name: Build and publish
         env:
