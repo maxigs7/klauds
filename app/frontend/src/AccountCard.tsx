@@ -4,7 +4,15 @@ import type { Actions } from './actions'
 import { ago, cost, level, organizationLabel, plural, tilde, tokens, until } from './format'
 import { Menu, type MenuItem } from './Menu'
 
-export function AccountCard({ account, home, actions }: { account: Account; home: string; actions: Actions }) {
+type CardProps = {
+  account: Account
+  home: string
+  actions: Actions
+  /** The key shortcut that opens a session as this account ("⌘1"), if it has one. */
+  shortcut: string | null
+}
+
+export function AccountCard({ account, home, actions, shortcut }: CardProps) {
   const signedIn = account.email != null
   const identity = signedIn ? `${account.email} · ${organizationLabel(account.organization, account.email)}` : 'Not signed in'
   const busy = actions.busy(account.name)
@@ -34,7 +42,7 @@ export function AccountCard({ account, home, actions }: { account: Account; home
       </p>
       <Limits account={account} />
       <Activity account={account} />
-      <NewSession account={account} home={home} actions={actions} disabled={!signedIn} />
+      <NewSession account={account} home={home} actions={actions} shortcut={shortcut} disabled={!signedIn} />
     </section>
   )
 }
@@ -79,7 +87,7 @@ function menuItems(account: Account, identity: string, actions: Actions): MenuIt
   return items
 }
 
-function NewSession({ account, home, actions, disabled }: { account: Account; home: string; actions: Actions; disabled: boolean }) {
+function NewSession({ account, home, actions, shortcut, disabled }: CardProps & { disabled: boolean }) {
   const name = account.name
   const folders = account.sessionFolders ?? []
   const open = (dir: string) => actions.terminal(`New session as ${name}`, () => Panel.OpenSession(name, dir))
@@ -87,7 +95,13 @@ function NewSession({ account, home, actions, disabled }: { account: Account; ho
 
   const items: MenuItem[] = folders.map((dir) => ({ label: tilde(dir, home), onSelect: () => open(dir) }))
   if (folders.length > 0) items.push('separator')
-  items.push({ label: 'Home', onSelect: () => open(home) })
+  items.push(
+    { label: 'Home', onSelect: () => open(home) },
+    {
+      label: 'Choose Folder…',
+      onSelect: () => actions.terminal(`New session as ${name}`, () => Panel.OpenSessionInFolder(name)),
+    },
+  )
 
   return (
     <div className="new-session">
@@ -99,6 +113,7 @@ function NewSession({ account, home, actions, disabled }: { account: Account; ho
         ＋ New Session
       </button>
       {!disabled && <Menu label="▾" title={`Other folders for ${name}`} items={items} className="icon-button chevron" />}
+      {!disabled && shortcut && <span className="faint">{shortcut}</span>}
     </div>
   )
 }

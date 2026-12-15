@@ -15,6 +15,10 @@ const UPDATE = 'update'
 const INSTALL_CLI = 'install-cli'
 const NOTICE_MS = 3_000
 
+const isMac = navigator.userAgent.includes('Mac')
+/** A shortcut as this OS writes it. */
+const shortcut = (key: string) => (isMac ? `⌘${key}` : `Ctrl+${key}`)
+
 type Sheet = { kind: 'report'; report: Report } | { kind: 'confirm'; confirm: Confirm }
 
 function App() {
@@ -106,19 +110,53 @@ function App() {
   const home = overview?.home ?? ''
   const update = snapshot?.update ?? null
 
+  const runSetup = () => actions.terminal('Setup', () => Panel.RunSetup())
+
+  // First install: setup follows, to add the accounts.
+  const installCLI = () =>
+    actions.report(INSTALL_CLI, async () => {
+      const report = await Panel.InstallCLI()
+      if (report.ok && snapshot?.needsSetup) await Panel.RunSetup()
+      return report
+    })
+
+  // KlaudsBar's shortcuts: 1-9 open a session, R refreshes, comma opens the settings, Q quits.
+  const onShortcut = (event: KeyboardEvent) => {
+    if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) return
+
+    const account = /^[1-9]$/.test(event.key) ? accounts[Number(event.key) - 1] : undefined
+    if (account?.email != null) {
+      actions.terminal(`New session as ${account.name}`, () => Panel.OpenSession(account.name, ''))
+    } else if (event.key === 'r') {
+      if (!refreshing) refresh()
+    } else if (event.key === ',') {
+      setShowSettings((s) => !s)
+    } else if (event.key === 'q') {
+      void Panel.Quit()
+    } else {
+      return
+    }
+    event.preventDefault()
+  }
+
+  useEffect(() => {
+    document.addEventListener('keydown', onShortcut)
+    return () => document.removeEventListener('keydown', onShortcut)
+  })
+
   return (
     <div className="panel" ref={root}>
       <header className="panel-header">
         <h1>Claude accounts</h1>
         <span className="spacer" />
         {overview && <span className="faint">updated {ago(overview.generatedAt)}</span>}
-        <button className="icon-button" onClick={refresh} disabled={refreshing} title="Refresh" aria-label="Refresh">
+        <button className="icon-button" onClick={refresh} disabled={refreshing} title={`Refresh (${shortcut('R')})`} aria-label="Refresh">
           <span className={refreshing ? 'spin' : undefined}>↻</span>
         </button>
         <button
           className="icon-button"
           onClick={() => setShowSettings((s) => !s)}
-          title="Settings"
+          title={`Settings (${shortcut(',')})`}
           aria-label="Settings"
           aria-pressed={showSettings}
         >
@@ -154,7 +192,7 @@ function App() {
               : 'This app carries a newer klauds than the one installed.'}
           </span>
           <button
-            onClick={() => actions.report(INSTALL_CLI, () => Panel.InstallCLI())}
+            onClick={installCLI}
             disabled={actions.busy(INSTALL_CLI)}
           >
             {actions.busy(INSTALL_CLI) ? 'Installing…' : snapshot.cli === 'missing' ? 'Install' : 'Update'}
@@ -169,15 +207,21 @@ function App() {
           <span>
             No accounts yet. <code>klauds setup</code> adds them; it asks before each change.
           </span>
-          <button onClick={() => actions.terminal('Setup', () => Panel.RunSetup())}>Run Setup…</button>
+          <button onClick={runSetup}>Run Setup…</button>
         </div>
       )}
       {snapshot && !snapshot.needsSetup && snapshot.error && <div className="notice error">{snapshot.error}</div>}
       {!snapshot && <p className="muted">Loading…</p>}
       {overview && accounts.length === 0 && <p className="muted">No accounts yet.</p>}
 
-      {accounts.map((account) => (
-        <AccountCard key={account.name} account={account} home={home} actions={actions} />
+      {accounts.map((account, i) => (
+        <AccountCard
+          key={account.name}
+          account={account}
+          home={home}
+          actions={actions}
+          shortcut={i < 9 ? shortcut(String(i + 1)) : null}
+        />
       ))}
 
       {sheet && <SheetView sheet={sheet} onClose={() => setSheet(null)} />}
@@ -192,8 +236,13 @@ function App() {
         </button>
         {actions.notice(ALL) && <span className="notice-inline">✓ {actions.notice(ALL)}</span>}
         <span className="spacer" />
+        <button onClick={runSetup} title="Run klauds setup in a terminal: add accounts; it asks before each change">
+          Setup…
+        </button>
         <button onClick={() => void Panel.OpenConfigFolder()}>Open Config Folder</button>
-        <button onClick={() => void Panel.Quit()}>Quit</button>
+        <button onClick={() => void Panel.Quit()} title={`Quit Klauds (${shortcut('Q')})`}>
+          Quit
+        </button>
       </footer>
     </div>
   )

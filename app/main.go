@@ -135,7 +135,10 @@ func main() {
 	panel.setIcon()
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		go panel.loop()
+		go func() {
+			panel.refreshCLI()
+			panel.loop()
+		}()
 		go panel.updateLoop()
 	})
 

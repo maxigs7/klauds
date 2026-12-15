@@ -33,6 +33,28 @@ func (p *Panel) OpenSession(account, dir string) error {
 	return p.terminal(dir, "run", account)
 }
 
+// OpenSessionInFolder asks for a folder and opens a session as account there; a cancelled picker does nothing.
+func (p *Panel) OpenSessionInFolder(account string) error {
+	dir, err := p.chooseFolder("New session as "+account, "Open a Claude session as "+account+" in:", "Open")
+	if err != nil || dir == "" {
+		return err
+	}
+
+	return p.OpenSession(account, dir)
+}
+
+// chooseFolder is the folder picker; "" when it is cancelled.
+func (p *Panel) chooseFolder(title, message, button string) (string, error) {
+	return p.app.Dialog.OpenFile().
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		CanCreateDirectories(true).
+		SetTitle(title).
+		SetMessage(message).
+		SetButtonText(button).
+		PromptForSingleSelection()
+}
+
 // SignIn runs `klauds login <account>` in a terminal: the browser sign-in needs one.
 func (p *Panel) SignIn(account string) error { return p.terminal(p.home, "login", account) }
 
@@ -74,14 +96,7 @@ func (p *Panel) Sync(account string) tray.Report {
 func (p *Panel) PinFolder(account string) tray.Report {
 	title := "Pin a folder to " + account
 
-	dir, err := p.app.Dialog.OpenFile().
-		CanChooseDirectories(true).
-		CanChooseFiles(false).
-		CanCreateDirectories(true).
-		SetTitle(title).
-		SetMessage("Claude sessions in this folder will run as " + account + ".").
-		SetButtonText("Pin").
-		PromptForSingleSelection()
+	dir, err := p.chooseFolder(title, "Claude sessions in this folder will run as "+account+".", "Pin")
 	if err != nil || dir == "" {
 		return tray.Report{Title: title, OK: true}
 	}

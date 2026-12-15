@@ -254,6 +254,20 @@ Windows unsigned):
 The app matches KlaudsBar on macOS (checklist from the Features table, run by hand). Delete `menubar/`, release
 1.0.0.
 
+Parity (comparing the code of both, on `feat/app-parity`): added the shortcuts (⌘1-9 new session, ⌘R, ⌘, and ⌘Q; Ctrl
+elsewhere), Choose Folder… for a new session, Setup… always at hand, setup right after the first CLI install, an
+outdated CLI updated at start, and the percentage shown by default. Left out: the right-click menu on a card (the ⋯
+menu has the same actions) and KlaudsBar's saved preferences (terminal, refresh, percentage), which start over.
+
+Cutover, once the hands-on checks pass:
+1. The Wails app takes KlaudsBar's names: `Klauds.dmg` holding `Klauds.app`. KlaudsBar's own Update then installs it:
+   it runs `klauds update` with `KLAUDS_APP` set to its bundle, the installer swaps in the new `Klauds.app`, and
+   KlaudsBar reopens that path. Try this from 0.2.2 before 1.0.0.
+2. One app in `selfupdate` and the installers: `KLAUDS_DESKTOP` goes, `KLAUDS_APP` stays (0.2.x sends it). Decide what
+   happens to an alpha's `Klauds (new).app`: its bundle id finds it, its name should not stay.
+3. `release.sh` stops building KlaudsBar; delete `menubar/`, moving `icon/klauds.svg` (the README uses it), and
+   update the README.
+
 ## Testing
 
 - `internal/core`: unit tests with the existing fixtures; CLI tests unchanged prove the extraction.
