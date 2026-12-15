@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -101,17 +99,12 @@ func newWhichCmd(app *App) *cobra.Command {
 
 // runClaude is `klauds run` and the auth commands: account env, real claude, exec.
 func runClaude(app *App, acct config.Account, args []string) error {
-	env, err := route.AccountEnv(app.Environ(), acct)
+	c, err := app.core().Claude(acct, args...)
 	if err != nil {
 		return err
 	}
 
-	bin, err := route.FindClaude(env, app.Self)
-	if err != nil {
-		return errors.New("claude binary not found on PATH")
-	}
-
-	if code := app.Exec(bin, args, env); code != 0 {
+	if code := app.Exec(c.Path, c.Args, c.Env); code != 0 {
 		return &ExitError{Code: code}
 	}
 
@@ -270,43 +263,21 @@ func newPinCmd(app *App) *cobra.Command {
 				target = args[1]
 			}
 
-			if target, err = app.canon(p, target); err != nil {
-				return err
-			}
-
-			if st, err := os.Stat(target); err != nil || !st.IsDir() {
-				return fmt.Errorf("not a directory: %s", target)
-			}
-
-			marker := filepath.Join(target, config.Marker)
-			if err := os.WriteFile(marker, []byte(acct.Name+"\n"), 0o644); err != nil { // #nosec G306 -- a project file, like any other in the repo
+			pinned, err := app.core().Pin(cmd.Context(), p, acct, target)
+			if err != nil {
 				return err
 			}
 
 			out := cmd.OutOrStdout()
-			if _, err := fmt.Fprintf(out, "pinned %s -> %s\n", target, acct.Name); err != nil {
+			if _, err := fmt.Fprintf(out, "pinned %s -> %s\n", pinned.Dir, pinned.Account); err != nil {
 				return err
 			}
 
-			if inGitUnignored(cmd, target) {
+			if pinned.NotIgnored {
 				_, err = fmt.Fprintf(out, "note: %s is not git-ignored here; add it to your global gitignore\n", config.Marker)
 			}
 
 			return err
 		},
 	}
-}
-
-// inGitUnignored reports whether target is in a git work tree that does not ignore the marker.
-func inGitUnignored(cmd *cobra.Command, target string) bool {
-	git, err := exec.LookPath("git")
-	if err != nil {
-		return false
-	}
-
-	if exec.CommandContext(cmd.Context(), git, "-C", target, "rev-parse", "--is-inside-work-tree").Run() != nil { // #nosec G204 -- fixed argv
-		return false
-	}
-
-	return exec.CommandContext(cmd.Context(), git, "-C", target, "check-ignore", "-q", config.Marker).Run() != nil // #nosec G204 -- fixed argv
 }

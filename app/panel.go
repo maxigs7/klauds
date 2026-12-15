@@ -15,6 +15,9 @@ import (
 // Panel is the service the frontend calls; its exported methods are the generated bindings.
 type Panel struct {
 	core   core.Klauds
+	home   string   // working folder of terminals and claude runs
+	cli    string   // the installed klauds CLI
+	env    []string // environment of the terminals the panel opens
 	app    *application.App
 	window *application.WebviewWindow
 	icon   *application.SystemTray
@@ -89,7 +92,7 @@ func (p *Panel) refresh() {
 
 		snap = tray.Snapshot{Error: err.Error(), NeedsSetup: errors.As(err, &missing)}
 	} else {
-		view := tray.FromUsage(o)
+		view := tray.FromUsage(o, p.home)
 		snap = tray.Snapshot{Overview: &view}
 	}
 

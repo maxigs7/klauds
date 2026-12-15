@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/core"
-	"github.com/maxigs7/klauds/internal/pathutil"
 )
 
 // App is what commands read from the process; tests build one with fixtures.
@@ -49,7 +47,7 @@ func usageErr(format string, a ...any) error {
 
 // core is the use cases shared with the tray app, reading the same process state as the commands.
 func (a *App) core() core.Klauds {
-	return core.Klauds{Getenv: a.Getenv, Now: a.Now, Sessions: a.Sessions}
+	return core.Klauds{Getenv: a.Getenv, Environ: a.Environ, Getwd: a.Getwd, Self: a.Self, Now: a.Now, Sessions: a.Sessions}
 }
 
 func (a *App) paths() (config.Paths, error) { return a.core().Paths() }
@@ -59,46 +57,19 @@ func (a *App) accounts() (config.Paths, []config.Account, error) { return a.core
 
 // needAccount is need_account: the name must be given and registered.
 func needAccount(p config.Paths, accts []config.Account, args []string) (config.Account, error) {
-	if len(args) == 0 || args[0] == "" {
-		return config.Account{}, errors.New("account name required")
+	name := ""
+	if len(args) > 0 {
+		name = args[0]
 	}
 
-	acct, ok := config.FindAccount(accts, args[0])
-	if !ok {
-		return config.Account{}, fmt.Errorf("unknown account '%s' (see %s)", args[0], p.Accounts())
-	}
-
-	return acct, nil
+	return core.FindAccount(p, accts, name)
 }
 
 // cwd is `pwd -P`.
-func (a *App) cwd() (string, error) {
-	wd, err := a.Getwd()
-	if err != nil {
-		return "", err
-	}
-
-	if r, err := filepath.EvalSymlinks(wd); err == nil {
-		return r, nil
-	}
-
-	return wd, nil
-}
+func (a *App) cwd() (string, error) { return a.core().Cwd() }
 
 // canon is ca_canon relative to the working directory.
-func (a *App) canon(p config.Paths, path string) (string, error) {
-	path = pathutil.Expand(path, p.UserHome)
-	if !filepath.IsAbs(path) {
-		wd, err := a.cwd()
-		if err != nil {
-			return "", err
-		}
-
-		path = filepath.Join(wd, path)
-	}
-
-	return pathutil.Canon(path, p.UserHome), nil
-}
+func (a *App) canon(p config.Paths, path string) (string, error) { return a.core().Canon(p, path) }
 
 // dirDisplay is how list / which show an account dir: "default", or the dir with $HOME replaced by ~ (as the
 // bash `sed "s|^$HOME|~|"` did).

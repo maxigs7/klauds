@@ -32,7 +32,16 @@ func newKlauds(t *testing.T, accounts string) (Klauds, string) {
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 	return Klauds{
-		Getenv:   func(k string) string { return env[k] },
+		Getenv: func(k string) string { return env[k] },
+		Environ: func() []string {
+			out := make([]string, 0, len(env))
+			for k, v := range env {
+				out = append(out, k+"="+v)
+			}
+
+			return out
+		},
+		Getwd:    func() (string, error) { return user, nil },
 		Now:      func() time.Time { return now },
 		Sessions: func(string) int { return 2 },
 	}, cfg

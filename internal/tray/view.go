@@ -4,6 +4,9 @@ package tray
 
 import (
 	"encoding/json"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/maxigs7/klauds/internal/usage"
 )
@@ -13,6 +16,7 @@ import (
 type Overview struct {
 	GeneratedAt string    `json:"generatedAt"`
 	ConfigHome  string    `json:"configHome"`
+	Home        string    `json:"home"` // the user's home folder, shown as ~
 	Accounts    []Account `json:"accounts"`
 	// Peak is the highest plan usage in percent over every account and live window, nil when none is known.
 	Peak *float64 `json:"peak"`
@@ -20,14 +24,16 @@ type Overview struct {
 
 // Account is one account card.
 type Account struct {
-	Name             string   `json:"name"`
-	ConfigDir        string   `json:"configDir"`
-	IsDefault        bool     `json:"isDefault"`
-	Email            *string  `json:"email"`
-	Organization     *string  `json:"organization"`
-	Sessions         *int     `json:"sessions"`
-	Routes           []string `json:"routes"`
-	RecentDirs       []string `json:"recentDirs"`
+	Name         string   `json:"name"`
+	ConfigDir    string   `json:"configDir"`
+	IsDefault    bool     `json:"isDefault"`
+	Email        *string  `json:"email"`
+	Organization *string  `json:"organization"`
+	Sessions     *int     `json:"sessions"`
+	Routes       []string `json:"routes"`
+	RecentDirs   []string `json:"recentDirs"`
+	// SessionFolders are where New Session offers to open: recent folders, then route prefixes, never "*".
+	SessionFolders   []string `json:"sessionFolders"`
 	SettingsOverride *string  `json:"settingsOverride"`
 	Limits           *Limits  `json:"limits"`
 	Activity         Activity `json:"activity"`
@@ -72,16 +78,16 @@ type Snapshot struct {
 	NeedsSetup bool   `json:"needsSetup"`
 }
 
-// FromUsage converts the overview klauds builds into the panel's.
-func FromUsage(o usage.Overview) Overview {
-	out := Overview{GeneratedAt: o.GeneratedAt, ConfigHome: o.ConfigHome, Accounts: make([]Account, 0, len(o.Accounts))}
+// FromUsage converts the overview klauds builds into the panel's; home expands "~" in routes.
+func FromUsage(o usage.Overview, home string) Overview {
+	out := Overview{GeneratedAt: o.GeneratedAt, ConfigHome: o.ConfigHome, Home: home, Accounts: make([]Account, 0, len(o.Accounts))}
 
 	for _, a := range o.Accounts {
 		acct := Account{
 			Name: a.Name, ConfigDir: a.ConfigDir, IsDefault: a.IsDefault,
 			Email: rawString(a.Email), Organization: rawString(a.Organization),
 			Sessions: a.Sessions, Routes: nonNil(a.Routes), RecentDirs: nonNil(a.RecentDirs),
-			SettingsOverride: a.SettingsOverride,
+			SettingsOverride: a.SettingsOverride, SessionFolders: sessionFolders(a, home),
 			Activity: Activity{
 				Today: totals(a.Activity.Today), Week: totals(a.Activity.Week), LastActive: a.Activity.LastActive,
 			},
@@ -121,6 +127,32 @@ func peak(accounts []Account) *float64 {
 	}
 
 	return best
+}
+
+func sessionFolders(a usage.AccountState, home string) []string {
+	out := []string{}
+
+	add := func(dir string) {
+		if dir != "" && dir != "*" && !slices.Contains(out, dir) {
+			out = append(out, dir)
+		}
+	}
+
+	for _, d := range a.RecentDirs {
+		add(d)
+	}
+
+	for _, r := range a.Routes {
+		if r == "~" {
+			r = home
+		} else if rest, ok := strings.CutPrefix(r, "~/"); ok {
+			r = filepath.Join(home, rest)
+		}
+
+		add(r)
+	}
+
+	return out
 }
 
 func window(w *usage.Window) *Window {

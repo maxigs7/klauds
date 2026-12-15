@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: A0 and A1 done, A2 built (macOS checked by hand; Windows and Linux built and packaged by CI, their manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: A0 to A2 done, A3 built (Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
@@ -171,6 +171,32 @@ As built:
 Extract to core and wire in the app: sync (one / all), status, logout, pin. Terminal launchers per OS for
 run / login / setup. Confirm dialogs and output reports.
 
+As built:
+- `core.Klauds` gains `Environ`, `Getwd`, `Self` and: `FindAccount` / `Account(name)`, `Cwd` / `Canon`,
+  `Claude(acct, args...)` (the account's environment and the real claude, as a `Command`), `ClaudeBin`,
+  `Pin(ctx, paths, acct, dir)` (returns `Pinned{Dir, Account, NotIgnored}`), `Hubsync(paths, accts, out, dry)` and
+  `Sync(ctx, out, account)`. The CLI's `run` / auth commands, `pin`, the sync commands and `integrate` go through
+  them; CLI tests unchanged.
+- Status and sign out run `claude auth status|logout` under the account (what `klauds status|logout` exec) and
+  show its output; the app's `Self` is the installed CLI, so a router installed as `claude` is skipped as when the
+  CLI runs.
+- `internal/tray`: `Terminal(goos, app, dir, argv, lookPath, getenv)` builds the launch per OS: macOS a
+  self-deleting `.command` script opened with `open -a Terminal`; Windows `wt.exe -d dir powershell -NoExit` or
+  plain PowerShell; Linux `$TERMINAL`, then x-terminal-emulator, gnome-terminal, konsole, xfce4-terminal, kgx,
+  alacritty, kitty, wezterm, foot, xterm, each running `sh -c 'cd dir && klauds …; exec $SHELL'`. `BinDir` / `CLI`
+  (`~/.local/bin`, `%LOCALAPPDATA%\Klauds\bin`), `Environ` (KlaudsBar's GUI PATH, Claude session variables
+  dropped; the app sets PATH from it at start) and `Report` (title, ok, last 25 output lines).
+- Panel service: `OpenSession(account, dir)`, `SignIn`, `RunSetup` (terminal); `AuthStatus`, `SignOut`, `Sync`,
+  `PinFolder` (native folder picker) return a `Report`; `CopyText`, `OpenFile`. View model adds `sessionFolders`
+  (recent folders, then route prefixes, never `*`) and `home`.
+- Panel: a ⋯ menu per card (Sign In / Sign Out…, Auth Status, Sync Shared Config, Pin a Folder…, Copy Email, Open
+  Config Folder, Edit `settings.<acct>.json`), New Session with a folder list, Sync All and Run Setup. Confirmations
+  and reports are sheets inside the panel, not native dialogs, which would take the focus and hide it; a short
+  "Synced" / "Signed out" notice in the card when an action works.
+- Checked: unit tests for every new core and tray function; the frontend renders (browser preview) and
+  type-checks. Not checked by hand yet: the actions in the running app on the three OSes (a window capture of the
+  panel came out blank on macOS for the A2 build too, so the check is the user's).
+
 ### A4. Settings and system
 
 Settings window: terminal, refresh interval, launch at login. Update check and install through `selfupdate`
@@ -192,8 +218,8 @@ The app matches KlaudsBar on macOS (checklist from the Features table, run by ha
 ## Testing
 
 - `internal/core`: unit tests with the existing fixtures; CLI tests unchanged prove the extraction.
-- `internal/tray`: tests for the view model, the peak and icon rendering, and later terminal command building
-  (pure functions); OS calls behind small interfaces.
+- `internal/tray`: tests for the view model, the peak, icon rendering, terminal launches, the GUI environment
+  and reports (pure functions); OS calls behind small interfaces.
 - Frontend: type-check and lint; component tests only where there is logic (formatting, ordering).
 - Manual checklist per OS per release candidate (tray, panel, each action).
 

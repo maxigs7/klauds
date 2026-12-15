@@ -28,7 +28,7 @@ func (a *App) integrationEnv(p config.Paths) (integration.Env, string) {
 		env.Router, env.RouterOnPath = p, true
 	}
 
-	return env, a.claudeBin()
+	return env, a.core().ClaudeBin()
 }
 
 // lookPath searches the App's PATH, not the process one, so fixtures control it.

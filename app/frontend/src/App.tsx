@@ -1,13 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Events } from '@wailsio/runtime'
-import type { Snapshot } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
+import type { Report, Snapshot } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
 import { AccountCard } from './AccountCard'
-import { ago } from './format'
+import type { Actions, Confirm } from './actions'
+import { ago, errorText } from './format'
+
+/** The key of actions on every account (Sync All). */
+const ALL = ''
+const NOTICE_MS = 3_000
+
+type Sheet = { kind: 'report'; report: Report } | { kind: 'confirm'; confirm: Confirm }
 
 function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const [notices, setNotices] = useState<Readonly<Record<string, string>>>({})
+  const [sheet, setSheet] = useState<Sheet | null>(null)
   const [, setTick] = useState(0)
   const root = useRef<HTMLDivElement>(null)
 
@@ -40,8 +50,52 @@ function App() {
       .finally(() => setRefreshing(false))
   }
 
+  const flash = useCallback((key: string, text: string) => {
+    setNotices((n) => ({ ...n, [key]: text }))
+    setTimeout(
+      () =>
+        setNotices((n) => {
+          const { [key]: _, ...rest } = n
+          return rest
+        }),
+      NOTICE_MS,
+    )
+  }, [])
+
+  const actions = useMemo<Actions>(
+    () => ({
+      busy: (key) => busy.has(key),
+      notice: (key) => notices[key],
+      report: (key, call, done) => {
+        if (busy.has(key)) return
+        setBusy((b) => new Set(b).add(key))
+        call()
+          .then((report) => {
+            if (report.ok && done) flash(key, done)
+            else if (report.text) setSheet({ kind: 'report', report })
+          })
+          .catch((error: unknown) => setSheet({ kind: 'report', report: { title: 'Failed', ok: false, text: errorText(error) } }))
+          .finally(() =>
+            setBusy((b) => {
+              const next = new Set(b)
+              next.delete(key)
+              return next
+            }),
+          )
+      },
+      terminal: (title, call) => {
+        call().catch((error: unknown) =>
+          setSheet({ kind: 'report', report: { title: `${title} failed`, ok: false, text: errorText(error) } }),
+        )
+      },
+      confirm: (confirm) => setSheet({ kind: 'confirm', confirm }),
+    }),
+    [busy, notices, flash],
+  )
+
   const overview = snapshot?.overview ?? null
   const accounts = overview?.accounts ?? []
+  const home = overview?.home ?? ''
 
   return (
     <div className="panel" ref={root}>
@@ -55,8 +109,11 @@ function App() {
       </header>
 
       {snapshot?.needsSetup && (
-        <div className="notice">
-          No accounts yet. Run <code>klauds setup</code> in a terminal to add them.
+        <div className="notice setup">
+          <span>
+            No accounts yet. <code>klauds setup</code> adds them; it asks before each change.
+          </span>
+          <button onClick={() => actions.terminal('Setup', () => Panel.RunSetup())}>Run Setup…</button>
         </div>
       )}
       {snapshot && !snapshot.needsSetup && snapshot.error && <div className="notice error">{snapshot.error}</div>}
@@ -64,14 +121,64 @@ function App() {
       {overview && accounts.length === 0 && <p className="muted">No accounts yet.</p>}
 
       {accounts.map((account) => (
-        <AccountCard key={account.name} account={account} />
+        <AccountCard key={account.name} account={account} home={home} actions={actions} />
       ))}
 
+      {sheet && <SheetView sheet={sheet} onClose={() => setSheet(null)} />}
+
       <footer className="panel-footer">
-        <button onClick={() => void Panel.OpenConfigFolder()}>Open Config Folder</button>
+        <button
+          onClick={() => actions.report(ALL, () => Panel.Sync(ALL), 'Synced')}
+          disabled={accounts.length === 0 || actions.busy(ALL)}
+          title="Copy the shared config into every account"
+        >
+          <span className={actions.busy(ALL) ? 'spin' : undefined}>⇄</span> Sync All
+        </button>
+        {actions.notice(ALL) && <span className="notice-inline">✓ {actions.notice(ALL)}</span>}
         <span className="spacer" />
+        <button onClick={() => void Panel.OpenConfigFolder()}>Open Config Folder</button>
         <button onClick={() => void Panel.Quit()}>Quit</button>
       </footer>
+    </div>
+  )
+}
+
+/** A report or a confirmation, in the panel: a native dialog would take the focus and hide it. */
+function SheetView({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
+  if (sheet.kind === 'report') {
+    const { report } = sheet
+    return (
+      <div className={`sheet ${report.ok ? '' : 'error'}`} role="dialog" aria-label={report.title}>
+        <h2>{report.title}</h2>
+        <pre>{report.text}</pre>
+        <div className="sheet-buttons">
+          <button className="primary" onClick={onClose} autoFocus>
+            OK
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const { confirm } = sheet
+  return (
+    <div className="sheet" role="alertdialog" aria-label={confirm.title}>
+      <h2>{confirm.title}</h2>
+      <p className="muted">{confirm.text}</p>
+      <div className="sheet-buttons">
+        <button onClick={onClose} autoFocus>
+          Cancel
+        </button>
+        <button
+          className="primary danger"
+          onClick={() => {
+            onClose()
+            confirm.onConfirm()
+          }}
+        >
+          {confirm.button}
+        </button>
+      </div>
     </div>
   )
 }
