@@ -17,27 +17,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/maxigs7/klauds/internal/config"
-	"github.com/maxigs7/klauds/internal/session"
 	"github.com/maxigs7/klauds/internal/usage"
 )
 
-func (a *App) builder(p config.Paths) usage.Builder {
-	b := usage.Builder{Paths: p, Now: a.Now, Sessions: a.Sessions}
-	if b.Now == nil {
-		b.Now = time.Now
-	}
-
-	if b.Sessions == nil {
-		lister := session.NewLister()
-		b.Sessions = func(dir string) int {
-			s, _ := lister.Open(dir)
-
-			return len(s)
-		}
-	}
-
-	return b
-}
+func (a *App) builder(p config.Paths) usage.Builder { return a.core().Usage(p) }
 
 func newOverviewCmd(app *App) *cobra.Command {
 	return &cobra.Command{
@@ -45,12 +28,12 @@ func newOverviewCmd(app *App) *cobra.Command {
 		Short: "JSON for the menu bar app: identity, open sessions, routes, plan limits and activity per account",
 		Args:  rangeArgs(0, 0, "klauds overview"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, accts, err := app.accounts()
+			o, err := app.core().Overview()
 			if err != nil {
 				return err
 			}
 
-			b, err := app.builder(p).Build(accts).JSON()
+			b, err := o.JSON()
 			if err != nil {
 				return err
 			}

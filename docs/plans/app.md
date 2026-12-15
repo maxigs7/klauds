@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: A0 done (macOS checked by hand; Windows and Linux built and packaged by CI, checked by hand in A2). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: A0 and A1 done (A0: macOS checked by hand; Windows and Linux built and packaged by CI, checked by hand in A2). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
@@ -125,6 +125,17 @@ Wails v3.1.0 (latest, 2026-11-01), read from the module source; the spike is `sp
 ### A1. Core: read path
 
 `internal/core` with `Overview()`; `klauds overview` calls it (JSON unchanged, KlaudsBar keeps working).
+
+As built:
+- `core.Klauds{Getenv, Now, Sessions}` with `Paths()`, `Accounts()`, `Usage(paths)` (the `usage.Builder` with real
+  defaults) and `Overview()`. A missing accounts file is a `*core.NoAccountsError` that unwraps to
+  `config.ErrNoAccounts`, with the CLI's message.
+- `cli.App.core()` builds it from the same fields; `paths()`, `accounts()` and `builder()` delegate to it, so every
+  command already goes through core for config and accounts. `klauds overview` calls `Overview()`.
+- `klauds overview` output is identical to 1.0.0-alpha.1 on the same config (checked by diffing both binaries);
+  CLI tests unchanged.
+- For A2: `usage.AccountState.Email` / `Organization` are `json.RawMessage` (JSON `null` or a string), which the
+  Wails bindings type as `any`; the app service should expose its own typed struct.
 
 ### A2. Read-only app
 
