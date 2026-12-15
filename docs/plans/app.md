@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: A0 to A4 done, A5 built (not released yet; Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: A0 to A5 done, first released in 1.0.0-alpha.2 (Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
