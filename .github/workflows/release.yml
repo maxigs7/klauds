@@ -134,9 +134,6 @@ jobs:
           path: dist-app
           merge-multiple: true
 
-      - name: Klauds app (macOS)
-        run: scripts/release-app.sh darwin
-
       - name: Build and publish
         env:
           GH_TOKEN: ${{ github.token }}

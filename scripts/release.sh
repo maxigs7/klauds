@@ -3,14 +3,15 @@
 #   klauds_<os>_<arch>.tar.gz / .zip   the Go binary for each OS (darwin: universal, "all"), README, LICENSE, VERSION
 #   Klauds.dmg                         the menu bar app (embeds the darwin binary)
 #   KlaudsApp.dmg, KlaudsApp-windows-amd64-setup.exe, klauds-app_amd64.deb, klauds-app_x86_64.rpm
-#                                      the Klauds app, built by scripts/release-app.sh into dist-app/ (the release
-#                                      workflow builds Windows and Linux on their runners); included when present
+#                                      the Klauds app: the macOS one is built here (scripts/release-app.sh), the
+#                                      others are taken from dist-app/ when present (the release workflow builds them
+#                                      on their runners)
 #   klauds-install.sh, install.ps1     the installers (macOS / Linux, Windows)
 #   SHA256SUMS
 #
 #   scripts/release.sh             build only (a GoReleaser snapshot)
 #   scripts/release.sh --publish   build at the tag v<VERSION> and create that GitHub release with gh
-#   --cli-only                     skip the app (no Swift toolchain needed)
+#   --cli-only                     skip the apps (no Swift toolchain, wails3 or pnpm needed)
 # Needs go and goreleaser. Signing and notarization of the app: SIGN_IDENTITY / NOTARY_PROFILE, see menubar/package.sh.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -43,6 +44,8 @@ cp scripts/klauds-install.sh scripts/install.ps1 "$DIST/"
 if [ "$app" = 1 ]; then
   KLAUDS_BINARY="$ROOT/dist-go/klauds_darwin_all/klauds" menubar/package.sh
   cp "menubar/dist/Klauds-$VERSION.dmg" "$DIST/Klauds.dmg"
+  # After GoReleaser, which refuses a modified tree: wails3 regenerates tracked icons.
+  scripts/release-app.sh darwin
 fi
 
 if [ -d dist-app ] && [ -n "$(ls -A dist-app)" ]; then
