@@ -11,8 +11,9 @@
 # Env: KLAUDS_VERSION (tag, default latest), KLAUDS_REPO (default maxigs7/klauds),
 #      KLAUDS_BASE_URL (download URL or local folder, overrides both; for testing), KLAUDS_INSTALL_DIR,
 #      KLAUDS_NO_SETUP=1 (skip the wizard), KLAUDS_NO_PATH=1 (leave the user PATH alone), KLAUDS_FORCE=1,
-#      KLAUDS_DESKTOP (the Klauds app: 1, or its klauds-app.exe, installs or updates it per user with the release's
-#      KlaudsApp-windows-amd64-setup.exe; `klauds update` sets it), KLAUDS_APP_RELAUNCH=0 (leave a running app alone).
+#      KLAUDS_APP (the Klauds app: 1, or its klauds-app.exe, installs or updates it per user with the release's
+#      Klauds-windows-amd64-setup.exe; `klauds update` sets it), KLAUDS_APP_RELAUNCH=0 (leave a running app alone).
+#      KLAUDS_DESKTOP is KLAUDS_APP as the 1.0.0 alphas send it.
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -122,18 +123,19 @@
             Say "relinked $shim"
         }
 
-        if ($env:KLAUDS_DESKTOP) {
+        $app = if ($env:KLAUDS_APP) { $env:KLAUDS_APP } else { $env:KLAUDS_DESKTOP }
+        if ($app) {
             if ($arch -ne 'amd64') { Die "no Klauds app build for $machine yet" }
-            $setup = Verified 'KlaudsApp-windows-amd64-setup.exe'
+            $setup = Verified 'Klauds-windows-amd64-setup.exe'
             # One string: NSIS reads /D= unquoted to the end of the line, spaces included.
             $setupArgs = '/S'
-            if ($env:KLAUDS_DESKTOP -ne '1') { $setupArgs += ' /D=' + (Split-Path -Parent $env:KLAUDS_DESKTOP) }
+            if ($app -ne '1') { $setupArgs += ' /D=' + (Split-Path -Parent $app) }
             $running = Get-Process -Name 'klauds-app' -ErrorAction SilentlyContinue
             $relaunch = $running -and $env:KLAUDS_APP_RELAUNCH -ne '0'
             if ($relaunch) { $running | Stop-Process -Force; $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }
             $p = Start-Process -FilePath $setup -ArgumentList $setupArgs -Wait -PassThru
             if ($p.ExitCode -ne 0) { Die "the Klauds app installer failed ($($p.ExitCode))" }
-            $exe = if ($env:KLAUDS_DESKTOP -ne '1') { $env:KLAUDS_DESKTOP } else { Join-Path $local 'Programs\Klauds\klauds-app.exe' }
+            $exe = if ($app -ne '1') { $app } else { Join-Path $local 'Programs\Klauds\klauds-app.exe' }
             Say "installed the Klauds app in $(Split-Path -Parent $exe)"
             if ($relaunch) { Start-Process -FilePath $exe }
         }

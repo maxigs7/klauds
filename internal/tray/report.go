@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// reportLines is how much of a command's output a report keeps, from the end (KlaudsBar's).
+// reportLines is how much of a command's output a report keeps, from the end.
 const reportLines = 25
 
 // Report is a finished action as the panel shows it: what ran, whether it worked, and the tail of its output.

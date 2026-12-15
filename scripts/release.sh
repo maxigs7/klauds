@@ -1,8 +1,7 @@
 #!/bin/bash
 # Builds the release assets into dist/ (fixed names, so .../releases/latest/download/<name> works):
 #   klauds_<os>_<arch>.tar.gz / .zip   the Go binary for each OS (darwin: universal, "all"), README, LICENSE, VERSION
-#   Klauds.dmg                         the menu bar app (embeds the darwin binary)
-#   KlaudsApp.dmg, KlaudsApp-windows-amd64-setup.exe, klauds-app_amd64.deb, klauds-app_x86_64.rpm
+#   Klauds.dmg, Klauds-windows-amd64-setup.exe, klauds-app_amd64.deb, klauds-app_x86_64.rpm
 #                                      the Klauds app: the macOS one is built here (scripts/release-app.sh), the
 #                                      others are taken from dist-app/ when present (the release workflow builds them
 #                                      on their runners)
@@ -11,8 +10,8 @@
 #
 #   scripts/release.sh             build only (a GoReleaser snapshot)
 #   scripts/release.sh --publish   build at the tag v<VERSION> and create that GitHub release with gh
-#   --cli-only                     skip the apps (no Swift toolchain, wails3 or pnpm needed)
-# Needs go and goreleaser. Signing and notarization of the app: SIGN_IDENTITY / NOTARY_PROFILE, see menubar/package.sh.
+#   --cli-only                     skip the macOS app (no wails3 or pnpm needed)
+# Needs go and goreleaser. Signing and notarization of the app: SIGN_IDENTITY / NOTARY_PROFILE, see release-app.sh.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$ROOT"
@@ -42,8 +41,6 @@ cp dist-go/klauds_*.tar.gz dist-go/klauds_*.zip "$DIST/"
 cp scripts/klauds-install.sh scripts/install.ps1 "$DIST/"
 
 if [ "$app" = 1 ]; then
-  KLAUDS_BINARY="$ROOT/dist-go/klauds_darwin_all/klauds" menubar/package.sh
-  cp "menubar/dist/Klauds-$VERSION.dmg" "$DIST/Klauds.dmg"
   # After GoReleaser, which refuses a modified tree: wails3 regenerates tracked icons.
   scripts/release-app.sh darwin
 fi
@@ -70,13 +67,11 @@ On Windows (PowerShell):
 \$env:KLAUDS_VERSION = '$TAG'; irm https://github.com/maxigs7/klauds/releases/download/$TAG/install.ps1 | iex
 \`\`\`
 
-Menu bar app (macOS): download **Klauds.dmg** and drag Klauds to Applications.
-
-The new Klauds app (alpha, macOS / Windows / Linux; it replaces the menu bar app later): **KlaudsApp.dmg**,
-**KlaudsApp-windows-amd64-setup.exe**, **klauds-app_amd64.deb** or **klauds-app_x86_64.rpm**. It installs the klauds
-CLI on first run; \`klauds update\` updates it on macOS and Windows."
+The Klauds app (menu bar / tray): **Klauds.dmg** (drag Klauds to Applications), **Klauds-windows-amd64-setup.exe**,
+**klauds-app_amd64.deb** or **klauds-app_x86_64.rpm**. It installs the klauds CLI on first run; \`klauds update\` updates
+it on macOS and Windows."
   if [ -z "${NOTARY_PROFILE:-}" ] && [ "$app" = 1 ]; then
-    notes="$notes The app is not notarized: open it once from System Settings > Privacy & Security (Open Anyway)."
+    notes="$notes On macOS the app is not notarized: open it once from System Settings > Privacy & Security (Open Anyway)."
   fi
   # A version with a pre-release part (1.0.0-alpha.1) is published as a pre-release, so releases/latest
   # (the installers' default, `klauds update`, the app's update check) keeps pointing at the last stable one.

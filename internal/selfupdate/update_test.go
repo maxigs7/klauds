@@ -225,7 +225,7 @@ func TestUpdateApp(t *testing.T) {
 		t.Fatalf("code %d, err %v", code, err)
 	}
 
-	if want := "klauds 0.3.0 is up to date\nKlauds.app 0.2.1 -> 0.3.0\n"; r.out.String() != want {
+	if want := "klauds 0.3.0 is up to date\nKlauds app 0.2.1 -> 0.3.0\n"; r.out.String() != want {
 		t.Errorf("out %q, want %q", r.out.String(), want)
 	}
 
@@ -296,7 +296,8 @@ func TestLatest(t *testing.T) {
 	}
 }
 
-func writeDesktop(t *testing.T, dir, version string) string {
+// writeAlpha is the app as the 1.0.0 alphas install it: under another name, its version in the CLI it carries.
+func writeAlpha(t *testing.T, dir, version string) string {
 	t.Helper()
 
 	app := filepath.Join(dir, "Klauds (new).app")
@@ -306,7 +307,7 @@ func writeDesktop(t *testing.T, dir, version string) string {
 		t.Fatal(err)
 	}
 
-	plist := "<dict>\n  <key>CFBundleIdentifier</key>\n  <string>" + DesktopID + "</string>\n</dict>\n"
+	plist := "<dict>\n  <key>CFBundleIdentifier</key>\n  <string>" + AppID + "</string>\n</dict>\n"
 	if err := os.WriteFile(filepath.Join(app, "Contents", "Info.plist"), []byte(plist), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -318,39 +319,72 @@ func writeDesktop(t *testing.T, dir, version string) string {
 	return app
 }
 
-// TestUpdateDesktop: the Wails app is found by its bundle identifier and passed to the installer; KlaudsBar's
-// Klauds.app is not mistaken for it.
-func TestUpdateDesktop(t *testing.T) {
+// TestUpdateAlphaApp: an alpha's "Klauds (new).app" is an app to update; a Klauds.app comes first.
+func TestUpdateAlphaApp(t *testing.T) {
 	t.Parallel()
 
 	srv := release{tag: "v0.3.0", script: "x"}.serve(t)
 	r := newRun(t, srv, "0.3.0")
 	r.opts.GOOS = "darwin"
 	apps := filepath.Join(r.opts.UserHome, "Applications")
-	writeApp(t, apps, "0.3.0")
-	desktop := writeDesktop(t, apps, "0.2.1")
+	alpha := writeAlpha(t, apps, "0.2.1")
 
-	code, err := Update(t.Context(), r.opts)
-	if err != nil || code != 3 {
-		t.Fatalf("code %d, err %v", code, err)
+	if got := defaultApps(r.opts); !slices.Contains(got, alpha) {
+		t.Errorf("defaultApps = %q, want %q in it", got, alpha)
 	}
 
-	want := "klauds 0.3.0 is up to date\nKlauds.app 0.3.0 is up to date\nKlauds app 0.2.1 -> 0.3.0\n"
-	if r.out.String() != want {
+	r.opts.App = alpha
+
+	code, err := Update(t.Context(), r.opts)
+	if err != nil || code != 3 || !slices.Contains(r.ranEnv, "KLAUDS_APP="+alpha) {
+		t.Fatalf("code %d, err %v, env %q", code, err, r.ranEnv)
+	}
+
+	if want := "klauds 0.3.0 is up to date\nKlauds app 0.2.1 -> 0.3.0\n"; r.out.String() != want {
 		t.Errorf("out %q, want %q", r.out.String(), want)
 	}
 
-	if !slices.Contains(r.ranEnv, "KLAUDS_DESKTOP="+desktop) || slices.ContainsFunc(r.ranEnv, func(kv string) bool {
-		return strings.HasPrefix(kv, "KLAUDS_APP=")
-	}) {
-		t.Errorf("env %q", r.ranEnv)
+	r.opts.App = ""
+	app := writeApp(t, apps, "0.2.2")
+
+	if got, version := findApp(r.opts); got != app || version != "0.2.2" {
+		t.Errorf("findApp with both = %q %q, want %q 0.2.2", got, version, app)
 	}
 
 	current := newRun(t, srv, "0.3.0")
 	current.opts.GOOS = "darwin"
-	current.opts.Desktop = writeDesktop(t, t.TempDir(), "0.3.0")
+	current.opts.App = writeAlpha(t, t.TempDir(), "0.3.0")
 
 	if code, err := Update(t.Context(), current.opts); err != nil || code != 0 || current.installerCalls != 0 {
-		t.Errorf("current desktop: code %d, err %v, installer ran %d times", code, err, current.installerCalls)
+		t.Errorf("current app: code %d, err %v, installer ran %d times", code, err, current.installerCalls)
+	}
+}
+
+func TestUpdateWindowsApp(t *testing.T) {
+	t.Parallel()
+
+	srv := release{tag: "v0.3.0", script: "x"}.serve(t)
+	r := newRun(t, srv, "0.3.0")
+	r.opts.GOOS = "windows"
+
+	if path, _ := findApp(r.opts); path != "" {
+		t.Errorf("findApp without an install = %q", path)
+	}
+
+	dir := filepath.Join(r.opts.UserHome, "Programs", "Klauds")
+	if err := os.MkdirAll(filepath.Join(dir, "klauds"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	exe := filepath.Join(dir, "klauds-app.exe")
+	for path, body := range map[string]string{exe: "x", filepath.Join(dir, "klauds", "VERSION"): "0.2.1\n"} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	code, err := Update(t.Context(), r.opts)
+	if err != nil || code != 3 || !slices.Contains(r.ranEnv, "KLAUDS_APP="+exe) {
+		t.Errorf("code %d, err %v, env %q", code, err, r.ranEnv)
 	}
 }

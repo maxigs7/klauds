@@ -1,4 +1,4 @@
-// Formatting shared by the panel, as KlaudsBar's Format.
+// Formatting shared by the panel.
 
 export type Level = 'warn' | 'high' | null
 

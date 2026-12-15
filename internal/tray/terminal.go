@@ -38,7 +38,7 @@ var linuxTerminals = []struct {
 	{"xterm", []string{"-e"}},
 }
 
-// macTerminals are the terminal apps offered on macOS (KlaudsBar's), Terminal first.
+// macTerminals are the terminal apps offered on macOS, Terminal first.
 var macTerminals = []string{"Terminal", "iTerm", "Warp", "Ghostty"}
 
 // PowerShell is the Windows choice that skips Windows Terminal.

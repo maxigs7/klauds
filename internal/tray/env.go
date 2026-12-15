@@ -28,7 +28,7 @@ func CLI(goos, binDir string) string {
 	return filepath.Join(binDir, "klauds")
 }
 
-// Environ is the environment the app works in, KlaudsBar's: a GUI app starts with a minimal PATH (launchd's on
+// Environ is the environment the app works in: a GUI app starts with a minimal PATH (launchd's on
 // macOS), so binDir and the usual tool folders go first; variables of a parent Claude session are dropped so they
 // never leak into an account.
 func Environ(goos, binDir string, environ []string) []string {

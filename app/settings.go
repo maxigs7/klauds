@@ -99,8 +99,8 @@ func (p *Panel) CheckForUpdate() tray.UpdateInfo {
 	return *p.update
 }
 
-// Update runs `klauds update`. The release installer replaces the CLI (and KlaudsBar if it is installed) and, when
-// this is a packaged app it can replace (a macOS bundle, the Windows install), this app too: then it
+// Update runs `klauds update`. The release installer replaces the CLI and, when this is a
+// packaged app it can replace (a macOS bundle, the Windows install), this app too: then it
 // quits the app and starts the new one, so the installer runs detached and logs to a file. A deb / rpm install is
 // updated by its package manager.
 func (p *Panel) Update() tray.Report {
@@ -115,7 +115,7 @@ func (p *Panel) Update() tray.Report {
 
 	env := []string{"KLAUDS_APP_RELAUNCH=0"}
 	if self := p.selfPath(); self != "" {
-		env = []string{"KLAUDS_APP_RELAUNCH=1", "KLAUDS_DESKTOP=" + self}
+		env = []string{"KLAUDS_APP_RELAUNCH=1", "KLAUDS_APP=" + self}
 	}
 
 	logFile, err := os.CreateTemp("", "klauds-update-*.log")
@@ -183,7 +183,7 @@ func (p *Panel) InstallCLI() tray.Report {
 	return tray.NewReport(title, text, err)
 }
 
-// refreshCLI brings an installed klauds older than the app's up to date at start, as KlaudsBar does; a missing one
+// refreshCLI brings an installed klauds older than the app's up to date at start; a missing one
 // is the user's to install from the panel.
 func (p *Panel) refreshCLI() {
 	if tray.CLIState(p.bundled, p.managed, p.cli) != tray.CLIOutdated {

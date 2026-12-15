@@ -5,7 +5,7 @@ Status: A0 to A5 done, first released in 1.0.0-alpha.2 (Windows and Linux manual
 ## Goal
 
 One tray / menu bar app for macOS, Windows and Linux, built with Go + Wails v3, with the features of today's
-KlaudsBar (Swift, macOS only). It replaces KlaudsBar once it matches it on macOS; until then both ship.
+KlaudsBar (Swift, macOS only). It replaces KlaudsBar (deleted in A6; its code is in git up to v1.0.0-alpha.2).
 
 Non-goals: new features beyond KlaudsBar (they come after the cutover), plan limits from the OAuth usage endpoint
 (multiplatform phase 6 B, separate), mobile.
@@ -45,7 +45,6 @@ app/
   frontend/                React + TS: panel, account cards, settings
   build/                   Wails build assets: icons, Info.plist, NSIS, nfpm, .desktop
   Taskfile.yml             wails3 task build / package per OS
-menubar/                   KlaudsBar (Swift), deleted at the cutover
 ```
 
 ## Architecture
@@ -259,14 +258,19 @@ elsewhere), Choose Folder… for a new session, Setup… always at hand, setup r
 outdated CLI updated at start, and the percentage shown by default. Left out: the right-click menu on a card (the ⋯
 menu has the same actions) and KlaudsBar's saved preferences (terminal, refresh, percentage), which start over.
 
-Cutover, once the hands-on checks pass:
-1. The Wails app takes KlaudsBar's names: `Klauds.dmg` holding `Klauds.app`. KlaudsBar's own Update then installs it:
-   it runs `klauds update` with `KLAUDS_APP` set to its bundle, the installer swaps in the new `Klauds.app`, and
-   KlaudsBar reopens that path. Try this from 0.2.2 before 1.0.0.
-2. One app in `selfupdate` and the installers: `KLAUDS_DESKTOP` goes, `KLAUDS_APP` stays (0.2.x sends it). Decide what
-   happens to an alpha's `Klauds (new).app`: its bundle id finds it, its name should not stay.
-3. `release.sh` stops building KlaudsBar; delete `menubar/`, moving `icon/klauds.svg` (the README uses it), and
-   update the README.
+Cutover, as built on `feat/app-cutover` (to merge once the hands-on checks pass):
+- Names: `Klauds.dmg` holds `Klauds.app` (the Wails app), `Klauds-windows-amd64-setup.exe`; the Linux packages keep theirs.
+- One app in `selfupdate` and the installers, `KLAUDS_APP` (1 installs it). Updates that arrive there:
+  - 0.2.x sends `KLAUDS_APP=<its Klauds.app>`: the installer swaps the new app in at that path. KlaudsBar's own Update
+    also sends `KLAUDS_APP_RELAUNCH=0` and reopens the path itself.
+  - an alpha sends `KLAUDS_DESKTOP=<.../Klauds (new).app>`, with `KLAUDS_APP` when KlaudsBar is there too: the result is
+    one `Klauds.app`, and the alpha's bundle goes. `KLAUDS_DESKTOP` can be dropped after 1.0.0.
+- The bundle id changes (`dev.klauds.menubar` to `dev.klauds.app`), so KlaudsBar's login item does not carry over: the
+  user turns Launch at login on again.
+- `menubar/` deleted; its logo is `docs/klauds.svg`.
+
+Before 1.0.0: the Features checklist by hand, and KlaudsBar 0.2.2's Update against the real release (a pre-release is
+never "latest", so it can only be tried with `KLAUDS_API_URL` / `KLAUDS_BASE_URL` or at 1.0.0).
 
 ## Testing
 
@@ -281,4 +285,4 @@ Cutover, once the hands-on checks pass:
 - Linux: if the tray click is not delivered, is a menu item "Show Klauds" enough, or is a normal window better?
 - Windows code signing: none for the alpha (decided in A5: SmartScreen warns); a certificate before 1.0.0?
 - Does the app need the CLI on `PATH` at all on Windows, or only `klauds-route` for the shims?
-- Minimum OS versions (KlaudsBar: macOS 14).
+- Minimum OS versions (KlaudsBar required macOS 14).

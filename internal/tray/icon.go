@@ -16,7 +16,7 @@ type IconStyle struct {
 }
 
 var (
-	// MacTemplate fills the status bar's height (Wails sizes it to the bar), drawn at 2x with KlaudsBar's 18pt mark
+	// MacTemplate fills the status bar's height (Wails sizes it to the bar), drawn at 2x with an 18pt mark
 	// in the 22pt bar.
 	MacTemplate = IconStyle{Size: 44, Pad: 24 * (22.0/18 - 1) / 2, Ink: color.NRGBA{A: 255}}
 	// Light is for light taskbars and panels.
@@ -25,7 +25,7 @@ var (
 	Dark = IconStyle{Size: 64, Ink: color.NRGBA{R: 255, G: 255, B: 255, A: 255}}
 )
 
-// The mark, KlaudsBar's BotMark: a bot head with an antenna on a 24-unit grid, y up. The head fills from the
+// The mark (docs/klauds.svg's bot): a head with an antenna on a 24-unit grid, y up. The head fills from the
 // bottom with usage; the eyes stay cut out of the fill and solid above it, so the face reads at any level.
 var (
 	head       = rrect{x: 3.5, y: 4, w: 17, h: 12, r: 4}

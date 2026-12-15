@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="menubar/icon/klauds.svg" width="160" alt="klauds logo: a bot in front of two others">
+  <img src="docs/klauds.svg" width="160" alt="klauds logo: a bot in front of two others">
 </p>
 
 <h1 align="center">klauds</h1>
 
-<p align="center">Run several Claude accounts side by side on macOS, picked automatically by project folder.</p>
+<p align="center">Run several Claude accounts side by side on macOS, Windows and Linux, picked automatically by project folder.</p>
 
 <p align="center">
   <picture>
@@ -57,9 +57,8 @@ Resolution order:
 > `curl -fsSL https://github.com/maxigs7/klauds/releases/download/v1.0.0-alpha.2/klauds-install.sh | KLAUDS_VERSION=v1.0.0-alpha.2 bash`,
 > or on Windows `$env:KLAUDS_VERSION = 'v1.0.0-alpha.2'; irm https://github.com/maxigs7/klauds/releases/download/v1.0.0-alpha.2/install.ps1 | iex`.
 >
-> The alpha also ships the new Klauds app (macOS, Windows, Linux), which will replace the macOS menu bar app: download
-> `KlaudsApp.dmg`, `KlaudsApp-windows-amd64-setup.exe`, `klauds-app_amd64.deb` or `klauds-app_x86_64.rpm` from the
-> release, or add `KLAUDS_DESKTOP=1` to the install command above (macOS and Windows). It installs the CLI on first run.
+> The [Klauds app](#klauds-app) replaces the macOS menu bar app of 0.2.x. In 1.0.0-alpha.2 both ship: there the new one is
+> `KlaudsApp.dmg` / `KlaudsApp-windows-amd64-setup.exe`, and its variable below is `KLAUDS_DESKTOP`.
 
 A release is a single binary for macOS (universal), Linux and Windows (amd64, arm64); it needs nothing else.
 
@@ -91,10 +90,8 @@ klauds update            # latest release; --check only reports
 ```
 
 `klauds update` runs the new release's installer (checked against its `SHA256SUMS`) for the install folder.
-The menu bar app is **Klauds.dmg** on the same release page; it carries the same CLI and shares that folder.
-`klauds update` also replaces `Klauds.app` (in `~/Applications` or `/Applications`, or `KLAUDS_APP`) when the
-release is newer, and restarts it if it was running. The app checks for a new release every 6 hours and offers
-**Update** in its panel (also **Check for Updates…** under the gear menu), which runs the same command.
+On macOS and Windows it also replaces the [Klauds app](#klauds-app) when the release is newer (in `~/Applications` or
+`/Applications`; `%LOCALAPPDATA%\Programs\Klauds`; or `KLAUDS_APP`) and restarts it if it was running.
 
 **From a clone** (to work on klauds):
 
@@ -186,31 +183,42 @@ klauds usage --watch           # live panel, refresh every 60s (--watch 300 for 
 klauds usage --json            # for scripts (same shape as `klauds overview`)
 ```
 
-It reads what each account's status line recorded (see [Menu bar app](#menu-bar-app)), so it starts no
+It reads what each account's status line recorded (see [Klauds app](#klauds-app)), so it starts no
 `claude` process and returns instantly; `claude -p /usage` no longer prints plan limits. Bars turn yellow at 60%
 and red at 80%, and accounts at 80% or more are listed under "Near the limit". A window whose reset time has passed
 since it was last seen shows 0%.
 
-### Menu bar app
+### Klauds app
 
-`menubar/` is a SwiftUI menu bar app (macOS 14+, builds with the Command Line Tools alone):
+A tray app for macOS (menu bar), Windows and Linux, in `app/` (Go + [Wails](https://v3.wails.io)). Download it from the
+release page:
 
-```bash
-menubar/build.sh --install     # builds Klauds.app, copies it to ~/Applications and opens it
-menubar/package.sh             # dist/Klauds-<version>.dmg for other Macs (see Distributing)
-```
+| OS | Asset |
+|---|---|
+| macOS (universal) | `Klauds.dmg`: drag Klauds to Applications |
+| Windows (amd64) | `Klauds-windows-amd64-setup.exe`: installs for your user, without admin rights |
+| Linux (amd64) | `klauds-app_amd64.deb` or `klauds-app_x86_64.rpm` |
 
-The menu bar shows the highest plan usage across accounts. The panel has one card per account with:
+or add `KLAUDS_APP=1` to the installers' environment (macOS, Windows). It carries the klauds CLI and offers to install it
+on first run.
+
+The tray icon shows the highest plan usage across accounts. The panel has one card per account with:
 
 - email, organization and the number of open Claude sessions
 - session (5h) and weekly limit bars, with time to reset
 - today / 7-day activity: sessions, tokens, API-equivalent cost, lines changed
-- **New session**: opens `claude` as that account in a terminal, in a recent folder, a route folder or one you pick
+- **New Session** (⌘1-9, Ctrl elsewhere): opens `claude` as that account in a terminal, in a recent folder, a route
+  folder or one you pick
 - a menu for sign in / out, auth status, sync, pin a folder, copy email, open the config folder or `settings.<account>.json`
 
-Settings (gear): terminal app (Terminal, iTerm, Warp, Ghostty: whichever is installed), refresh interval and launch at login.
+Settings (gear): terminal, refresh interval, the percentage next to the icon (macOS), launch at login and the check for
+new releases (at start and every 12 hours). **Update** in the panel runs `klauds update`; a deb / rpm install of the app
+is updated by its package manager.
 
-The app reads `klauds overview` (JSON). Plan limits and activity come from the status line, which has to pass its
+**Coming from 0.2.x** (macOS): **Update** in the old menu bar app, or `klauds update`, replaces it with this one in the
+same place. Its settings start over: pick the terminal again and turn Launch at login back on.
+
+The app shows what `klauds overview` prints (JSON). Plan limits and activity come from the status line, which has to pass its
 JSON to `klauds record-usage` on every render. Either make `klauds statusline` the status line, wrapping yours if you
 have one, in `settings.shared.json` (then `klauds sync`):
 
@@ -235,15 +243,14 @@ has drawn the status line since its last reset. Open sessions are found with `ps
 
 #### Distributing
 
-`package.sh` builds a universal (Apple silicon + Intel) app and wraps it in a DMG (releases ship it, see
-[Releasing](#releasing)). The app carries the klauds CLI in
-`Contents/Resources/klauds`: on a Mac without `~/.local/bin/klauds`, the panel offers to install it, which copies it to
-`~/Library/Application Support/Klauds/klauds` and links `klauds` and `klauds-route` into `~/.local/bin`, as
-`klauds-install.sh` does. A newer app updates that copy by itself, but never replaces a newer release that
-`klauds update` installed. A `klauds` that resolves anywhere else, such as a git checkout, is never touched.
-Right after installing it, the app opens `klauds setup` in a terminal (it is also under **Setup…** in the panel).
+`scripts/release-app.sh darwin|windows|linux` builds the packages of one OS, on that OS, into `dist-app/`. Each carries the
+klauds CLI (macOS: in `Contents/Resources/klauds`). Where klauds is missing, the panel offers to install it: it copies it
+to the folder the installers use and links `klauds` and `klauds-route`, as they do. A newer app updates that copy at
+start, but never replaces a newer release that `klauds update` installed. A `klauds` that resolves anywhere else, such as
+a git checkout, is never touched. With no accounts yet, `klauds setup` then opens in a terminal (it is also under
+**Setup…** in the panel).
 
-Signing:
+Signing (macOS; the Windows setup is unsigned, so SmartScreen warns):
 
 - **Ad-hoc (default)**: macOS blocks the downloaded app on first open; each recipient allows it once in
   System Settings > Privacy & Security > Open Anyway.
@@ -252,7 +259,7 @@ Signing:
 
 ```bash
 xcrun notarytool store-credentials klauds --apple-id <apple id> --team-id <TEAMID>
-SIGN_IDENTITY="Developer ID Application: <Name> (<TEAMID>)" NOTARY_PROFILE=klauds menubar/package.sh
+SIGN_IDENTITY="Developer ID Application: <Name> (<TEAMID>)" NOTARY_PROFILE=klauds scripts/release-app.sh darwin
 ```
 
 The version comes from `VERSION`.
@@ -260,8 +267,8 @@ The version comes from `VERSION`.
 #### Releasing
 
 ```bash
-scripts/release.sh                 # dist/: klauds_<os>_<arch> archives, Klauds.dmg, both installers, SHA256SUMS
-scripts/release.sh --cli-only      # same without the app (no Swift toolchain needed)
+scripts/release.sh                 # dist/: klauds_<os>_<arch> archives, Klauds.dmg, both installers, SHA256SUMS (on macOS)
+scripts/release.sh --cli-only      # same without the app (no wails3 or pnpm needed)
 ```
 
 Asset names are fixed, so `releases/latest/download/<name>` always points at the newest release. To publish,
@@ -271,8 +278,8 @@ bump `VERSION`, commit, then push a matching tag:
 git tag v0.3.0 && git push origin v0.3.0
 ```
 
-`.github/workflows/release.yml` checks the tag against `VERSION`, builds the assets on macOS (GoReleaser
-cross-compiles the binaries, Xcode builds the app) and creates the GitHub release (`scripts/release.sh --publish`).
+`.github/workflows/release.yml` checks the tag against `VERSION`, builds the app's packages on
+each OS and the rest on macOS (GoReleaser cross-compiles the binaries), and creates the GitHub release (`scripts/release.sh --publish`).
 Without a tag, `scripts/release.sh` builds a GoReleaser snapshot. Without signing secrets the app is ad-hoc signed and the release
 notes say so; the secrets for Developer ID signing and notarization are listed at the top of the workflow.
 A local `KLAUDS_BASE_URL=file://$PWD/dist bash dist/klauds-install.sh` tests the installer against a build (add
@@ -380,9 +387,9 @@ Both never overwrite: identical files are skipped, differing ones are reported a
 | Tool | For | Install (macOS) |
 |---|---|---|
 | Go 1.26+ | the CLI (`cmd/`, `internal/`) | `brew install go` |
-| Swift toolchain | `menubar/` | `xcode-select --install` |
+| wails3, Node 24, pnpm | `app/` (the tray app: Go + Wails v3, React) | `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`, `brew install node pnpm` |
 | golangci-lint v2, GoReleaser, govulncheck, gosec | `make lint`, `make snapshot`, `make vuln`, gosec | `brew install golangci-lint goreleaser`, then `go install golang.org/x/vuln/cmd/govulncheck@latest` and `go install github.com/securego/gosec/v2/cmd/gosec@latest` |
-| ShellCheck | linting `scripts/`, `menubar/*.sh` | `brew install shellcheck` |
+| ShellCheck | linting `scripts/` | `brew install shellcheck` |
 | PowerShell 7 | running `scripts/install.ps1` off Windows | `brew install powershell` |
 | actionlint | linting `.github/workflows/` | `brew install actionlint` |
 | gh | releases (`scripts/release.sh --publish`), reading CI runs | `brew install gh` |
@@ -419,9 +426,9 @@ Checks before a commit:
 ```bash
 make test integration lint vuln tidy
 gosec -quiet ./...
-shellcheck -x -P SCRIPTDIR scripts/*.sh menubar/*.sh
+shellcheck scripts/*.sh
 actionlint
-menubar/build.sh               # if menubar/ changed
+(cd app && wails3 task package) # if app/ changed
 scripts/release.sh --cli-only  # packaging still works
 ```
 

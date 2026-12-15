@@ -24,7 +24,7 @@ func newUpdateCmd(app *App) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "update [--check]",
-		Short: "Install the latest release (and update Klauds.app with it); --check only reports",
+		Short: "Install the latest release (and update the Klauds app with it); --check only reports",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			managed, err := app.managedDir()
@@ -35,7 +35,9 @@ func newUpdateCmd(app *App) *cobra.Command {
 			code, err := selfupdate.Update(cmd.Context(), selfupdate.Options{
 				Self: app.Self, Managed: managed, Repo: app.getenvOr("KLAUDS_REPO", "maxigs7/klauds"),
 				APIBase: app.getenvOr("KLAUDS_API_URL", "https://api.github.com"), BaseURL: app.Getenv("KLAUDS_BASE_URL"),
-				Current: version.Version, App: app.Getenv("KLAUDS_APP"), Desktop: app.Getenv("KLAUDS_DESKTOP"), UserHome: app.userHome(), GOOS: runtime.GOOS,
+				// KLAUDS_DESKTOP is what the app of the 1.0.0 alphas sends.
+				Current: version.Version, App: app.getenvOr("KLAUDS_APP", app.Getenv("KLAUDS_DESKTOP")),
+				UserHome: app.userHome(), GOOS: runtime.GOOS,
 				Check: check, Client: http.DefaultClient, Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr(),
 				Environ: app.Environ(), Run: runInstaller,
 			})
