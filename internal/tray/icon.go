@@ -69,7 +69,7 @@ func Icon(usage *float64, s IconStyle) []byte {
 
 			if hits > 0 {
 				c := s.Ink
-				c.A = uint8(int(c.A) * hits / (samples * samples)) //nolint:gosec // hits <= samples*samples: at most c.A
+				c.A = uint8(int(c.A) * hits / (samples * samples)) // #nosec G115 -- hits <= samples*samples: at most c.A
 				img.SetNRGBA(px, py, c)
 			}
 		}
