@@ -110,15 +110,23 @@ func TestBundledCLI(t *testing.T) {
 
 	root := t.TempDir()
 
+	// The fixture's executable has this OS's name: on Windows only the Windows layout applies.
+	if runtime.GOOS == windows {
+		dir := filepath.Join(root, "Klauds")
+		bundle(t, filepath.Join(dir, "klauds"), "1.0.0", "x")
+
+		if got := BundledCLI(windows, filepath.Join(dir, "klauds-app.exe")); got != filepath.Join(dir, "klauds") {
+			t.Errorf("windows = %q", got)
+		}
+
+		return
+	}
+
 	mac := filepath.Join(root, "Klauds.app", "Contents")
 	bundle(t, filepath.Join(mac, "Resources", "klauds"), "1.0.0", "x")
 
 	if got := BundledCLI(darwin, filepath.Join(mac, "MacOS", "klauds-app")); got != filepath.Join(mac, "Resources", "klauds") {
 		t.Errorf("darwin = %q", got)
-	}
-
-	if runtime.GOOS == windows {
-		return // the Linux layouts look for bin/klauds, the Windows tree has klauds.exe
 	}
 
 	usr := filepath.Join(root, "usr")
