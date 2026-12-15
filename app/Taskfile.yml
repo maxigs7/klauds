@@ -2,6 +2,9 @@ version: '3'
 
 vars:
   APP_NAME: "klauds-app"
+  # The release version, as klauds: release builds put it in internal/version (dev builds say "dev").
+  VERSION:
+    sh: cat ../VERSION
   BIN_DIR: "bin"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "pnpm"}}'
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'

@@ -38,25 +38,81 @@ var linuxTerminals = []struct {
 	{"xterm", []string{"-e"}},
 }
 
-// Terminal is the launch that opens a terminal running argv in dir, then leaves an interactive shell there.
-// lookPath and getenv are exec.LookPath and os.Getenv; app is the macOS terminal app ("" for Terminal).
-func Terminal(goos, app, dir string, argv []string, lookPath func(string) (string, error), getenv func(string) string) (Launch, error) {
+// macTerminals are the terminal apps offered on macOS (KlaudsBar's), Terminal first.
+var macTerminals = []string{"Terminal", "iTerm", "Warp", "Ghostty"}
+
+// PowerShell is the Windows choice that skips Windows Terminal.
+const PowerShell = "powershell"
+
+// TerminalOption is a terminal the settings offer; ID "" is the OS default.
+type TerminalOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// TerminalOptions are the terminals installed here: hasApp reports a macOS app by name, lookPath is
+// exec.LookPath.
+func TerminalOptions(goos string, hasApp func(string) bool, lookPath func(string) (string, error)) []TerminalOption {
 	switch goos {
 	case darwin:
-		if app == "" {
-			app = "Terminal"
+		out := []TerminalOption{{ID: "", Name: "Terminal"}}
+
+		for _, app := range macTerminals[1:] {
+			if hasApp(app) {
+				out = append(out, TerminalOption{ID: app, Name: app})
+			}
 		}
 
-		return Launch{Args: []string{"open", "-a", app}, Script: "#!/bin/zsh -l\nrm -f -- \"$0\"\n" + unixScript(dir, argv)}, nil
+		return out
+	case windows:
+		out := []TerminalOption{{ID: "", Name: "Automatic"}}
+		if _, err := lookPath("wt.exe"); err == nil {
+			out[0].Name = "Windows Terminal"
+		}
+
+		return append(out, TerminalOption{ID: PowerShell, Name: "PowerShell"})
+	default:
+		out := []TerminalOption{{ID: "", Name: "Automatic ($TERMINAL, then the first one found)"}}
+
+		for _, t := range linuxTerminals {
+			if _, err := lookPath(t.name); err == nil {
+				out = append(out, TerminalOption{ID: t.name, Name: t.name})
+			}
+		}
+
+		return out
+	}
+}
+
+// Terminal is the launch that opens a terminal running argv in dir, then leaves an interactive shell there.
+// choice is the settings' terminal ("" for the OS default); lookPath and getenv are exec.LookPath and os.Getenv.
+func Terminal(goos, choice, dir string, argv []string, lookPath func(string) (string, error), getenv func(string) string) (Launch, error) {
+	switch goos {
+	case darwin:
+		if choice == "" {
+			choice = macTerminals[0]
+		}
+
+		return Launch{Args: []string{"open", "-a", choice}, Script: "#!/bin/zsh -l\nrm -f -- \"$0\"\n" + unixScript(dir, argv)}, nil
 	case windows:
 		ps := "Set-Location -LiteralPath " + psQuote(dir) + "; & " + psJoin(argv)
-		if wt, err := lookPath("wt.exe"); err == nil {
+		if wt, err := lookPath("wt.exe"); err == nil && choice != PowerShell {
 			return Launch{Args: []string{wt, "-d", dir, "powershell.exe", "-NoExit", "-Command", ps}}, nil
 		}
 
 		return Launch{Args: []string{"powershell.exe", "-NoExit", "-Command", ps}}, nil
 	default:
 		sh := []string{"sh", "-c", unixScript(dir, argv)}
+
+		for _, t := range linuxTerminals {
+			if t.name != choice {
+				continue
+			}
+
+			if path, err := lookPath(t.name); err == nil {
+				return Launch{Args: append(append([]string{path}, t.prefix...), sh...)}, nil
+			}
+		}
 
 		if t := getenv("TERMINAL"); t != "" {
 			if path, err := lookPath(t); err == nil {

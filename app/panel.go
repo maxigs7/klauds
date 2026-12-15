@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"math"
 	"runtime"
 	"sync"
 	"time"
@@ -22,10 +24,16 @@ type Panel struct {
 	window *application.WebviewWindow
 	icon   *application.SystemTray
 
+	settingsFile string
+	reset        chan struct{} // restarts the refresh timer after a settings change
+
 	building sync.Mutex // held while an overview is built; a refresh that finds it held is dropped
 
-	mu   sync.Mutex
-	last tray.Snapshot
+	mu       sync.Mutex
+	last     tray.Snapshot
+	update   *tray.UpdateInfo
+	settings tray.Settings
+	peak     *float64
 }
 
 // Snapshot is the last refresh's result, without building a new one.
@@ -33,7 +41,10 @@ func (p *Panel) Snapshot() tray.Snapshot {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	return p.last
+	snap := p.last
+	snap.Update = p.update
+
+	return snap
 }
 
 // Refresh builds the overview now and returns it; it is also sent to the panel as the snapshot event.
@@ -69,12 +80,20 @@ func (p *Panel) show() {
 	p.icon.ShowWindow()
 }
 
-// loop refreshes on a timer so the tray icon follows the usage with the panel closed.
+// loop refreshes on a timer so the tray icon follows the usage with the panel closed; a settings change
+// restarts the timer with the new interval.
 func (p *Panel) loop() {
 	p.refresh()
 
-	for range time.Tick(refreshInterval) {
-		p.refresh()
+	for {
+		timer := time.NewTimer(time.Duration(p.Settings().RefreshSeconds) * time.Second)
+
+		select {
+		case <-timer.C:
+			p.refresh()
+		case <-p.reset:
+			timer.Stop()
+		}
 	}
 }
 
@@ -96,26 +115,40 @@ func (p *Panel) refresh() {
 		snap = tray.Snapshot{Overview: &view}
 	}
 
-	p.mu.Lock()
-	p.last = snap
-	p.mu.Unlock()
-
 	var peak *float64
 	if snap.Overview != nil {
 		peak = snap.Overview.Peak
 	}
 
-	p.setIcon(peak)
-	p.app.Event.Emit(snapshotEvent, snap)
+	p.mu.Lock()
+	p.last, p.peak = snap, peak
+	p.mu.Unlock()
+
+	p.setIcon()
+	p.publish()
 }
 
-func (p *Panel) setIcon(peak *float64) {
-	if runtime.GOOS == "darwin" {
-		p.icon.SetTemplateIcon(tray.Icon(peak, tray.MacTemplate))
+// publish sends the last snapshot, with the last release check, to the panel.
+func (p *Panel) publish() { p.app.Event.Emit(snapshotEvent, p.Snapshot()) }
+
+func (p *Panel) setIcon() {
+	p.mu.Lock()
+	peak, show := p.peak, p.settings.ShowPercentage
+	p.mu.Unlock()
+
+	if runtime.GOOS != "darwin" {
+		p.icon.SetIcon(tray.Icon(peak, tray.Light))
+		p.icon.SetDarkModeIcon(tray.Icon(peak, tray.Dark))
 
 		return
 	}
 
-	p.icon.SetIcon(tray.Icon(peak, tray.Light))
-	p.icon.SetDarkModeIcon(tray.Icon(peak, tray.Dark))
+	p.icon.SetTemplateIcon(tray.Icon(peak, tray.MacTemplate))
+
+	label := ""
+	if show && peak != nil {
+		label = fmt.Sprintf("%d%%", int(math.Round(*peak)))
+	}
+
+	p.icon.SetLabel(label)
 }

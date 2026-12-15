@@ -3,11 +3,14 @@ import { Events } from '@wailsio/runtime'
 import type { Report, Snapshot } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
 import { AccountCard } from './AccountCard'
+import { SettingsView } from './SettingsView'
 import type { Actions, Confirm } from './actions'
 import { ago, errorText } from './format'
 
 /** The key of actions on every account (Sync All). */
 const ALL = ''
+/** The key of the CLI update. */
+const UPDATE = 'update'
 const NOTICE_MS = 3_000
 
 type Sheet = { kind: 'report'; report: Report } | { kind: 'confirm'; confirm: Confirm }
@@ -18,6 +21,7 @@ function App() {
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const [notices, setNotices] = useState<Readonly<Record<string, string>>>({})
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
   const [, setTick] = useState(0)
   const root = useRef<HTMLDivElement>(null)
 
@@ -96,6 +100,7 @@ function App() {
   const overview = snapshot?.overview ?? null
   const accounts = overview?.accounts ?? []
   const home = overview?.home ?? ''
+  const update = snapshot?.update ?? null
 
   return (
     <div className="panel" ref={root}>
@@ -106,7 +111,33 @@ function App() {
         <button className="icon-button" onClick={refresh} disabled={refreshing} title="Refresh" aria-label="Refresh">
           <span className={refreshing ? 'spin' : undefined}>↻</span>
         </button>
+        <button
+          className="icon-button"
+          onClick={() => setShowSettings((s) => !s)}
+          title="Settings"
+          aria-label="Settings"
+          aria-pressed={showSettings}
+        >
+          ⚙
+        </button>
       </header>
+
+      {update?.newer && (
+        <div className="notice setup">
+          <span>
+            klauds {update.latest} is available (this is {update.current}).
+          </span>
+          <button
+            onClick={() => actions.report(UPDATE, () => Panel.UpdateCLI())}
+            disabled={actions.busy(UPDATE)}
+            title="Runs klauds update: installs the latest CLI (and KlaudsBar, if installed)"
+          >
+            {actions.busy(UPDATE) ? 'Updating…' : 'Update CLI'}
+          </button>
+        </div>
+      )}
+
+      {showSettings && <SettingsView update={update} onDone={() => setShowSettings(false)} />}
 
       {snapshot?.needsSetup && (
         <div className="notice setup">

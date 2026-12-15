@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: A0 to A2 done, A3 built (Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: A0 to A3 done, A4 built (Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
@@ -202,6 +202,21 @@ As built:
 Settings window: terminal, refresh interval, launch at login. Update check and install through `selfupdate`
 (app and CLI together, as today). First-run install of the bundled CLI. Single instance.
 
+As built (the bundled CLI and the app's own update moved to A5, which ships the app in the releases: today
+`klauds update` with `KLAUDS_APP` installs `Klauds.dmg`, which is KlaudsBar):
+- Settings in `<user config dir>/Klauds/app.json` (`tray.Settings`): terminal, refresh interval (15 s to 1 h,
+  default 60 s), percentage next to the menu bar icon (macOS), release checks. A missing or broken file gives the
+  defaults; saved in one step. Shown in the panel (⚙), not a window of its own, and saved on each change.
+- Terminal choice: `tray.TerminalOptions` lists what is installed (macOS Terminal / iTerm / Warp / Ghostty;
+  Windows Terminal or PowerShell; Linux the known emulators found, else automatic); `Terminal` takes it first.
+- Refresh timer restarts on a settings change. Launch at login through Wails' Autostart (SMAppService or a
+  LaunchAgent, the `Run` key, an XDG autostart entry).
+- Version: app builds put `VERSION` into `internal/version` (Taskfile `-ldflags -X`), as the CLI's; dev builds
+  say `dev` and are never out of date. `selfupdate.Latest` reads the latest release; the app checks at start and
+  every 12 h, and on Check Now. A newer release shows a banner whose Update CLI runs `klauds update`
+  (`KLAUDS_APP_RELAUNCH=0`) and shows its output.
+- Single instance has been there since A2.
+
 ### A5. Distribution
 
 - CI: `app.yml` (packages on the three runners since A2) adds frontend lint; `tsc` already runs in the build.
@@ -209,6 +224,9 @@ Settings window: terminal, refresh interval, launch at login. Update check and i
   stops building the Swift app.
 - Installers: `klauds-install.sh` (macOS / Linux) and `install.ps1` install the app next to the CLI, opt-out by env.
 - Signing: macOS Developer ID + notarization (existing secrets); Windows signing open (see Open questions).
+- From A4: the `klauds` binary inside each package and its first-run install where no installer puts it (macOS
+  `.dmg`, as KlaudsBar's `KlaudsInstall`; deb / rpm / NSIS can install it themselves), and the app's own update:
+  `selfupdate` and the installers learn the new app, so Update installs the app and the CLI together again.
 
 ### A6. Cutover
 

@@ -277,3 +277,21 @@ func TestFileURL(t *testing.T) {
 		t.Errorf("get(%s) = %q, %v", u, b, err)
 	}
 }
+
+func TestLatest(t *testing.T) {
+	t.Parallel()
+
+	srv := release{tag: "v1.2.3"}.serve(t)
+	o := Options{Repo: "o/r", APIBase: srv.URL, Client: srv.Client()}
+
+	if got, err := Latest(t.Context(), o); err != nil || got != "1.2.3" {
+		t.Errorf("Latest = %q, %v; want 1.2.3", got, err)
+	}
+
+	srv = release{apiStatus: http.StatusNotFound}.serve(t)
+	o = Options{Repo: "o/r", APIBase: srv.URL, Client: srv.Client()}
+
+	if _, err := Latest(t.Context(), o); err == nil {
+		t.Error("Latest without a release should fail")
+	}
+}

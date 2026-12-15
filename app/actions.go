@@ -145,7 +145,7 @@ func (p *Panel) terminal(dir string, args ...string) error {
 		cli = found
 	}
 
-	l, err := tray.Terminal(runtime.GOOS, "", dir, append([]string{cli}, args...), exec.LookPath, os.Getenv)
+	l, err := tray.Terminal(runtime.GOOS, p.Settings().Terminal, dir, append([]string{cli}, args...), exec.LookPath, os.Getenv)
 	if err != nil {
 		return err
 	}
