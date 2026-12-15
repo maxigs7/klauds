@@ -53,3 +53,20 @@ export function organizationLabel(organization: string | null, email: string | n
   }
   return organization
 }
+
+/** A path with the home folder shown as ~. */
+export function tilde(path: string, home: string): string {
+  if (!home) return path
+  if (path === home) return '~'
+  for (const sep of ['/', '\\']) {
+    if (path.startsWith(home + sep)) return '~' + path.slice(home.length)
+  }
+  return path
+}
+
+/** The message of a rejected binding call. */
+export function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error) return String(error.message)
+  return String(error)
+}

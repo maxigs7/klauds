@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -11,8 +10,6 @@ import (
 
 	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/hubsync"
-	"github.com/maxigs7/klauds/internal/route"
-	"github.com/maxigs7/klauds/internal/session"
 )
 
 // syncUsage is the usage block claude_sync.py's argparse prints above an error.
@@ -175,38 +172,6 @@ func syncUsageErr(msg string) error {
 	return &ExitError{Code: 2, Bare: true, Err: bareError(syncUsage + "klauds: error: " + msg)}
 }
 
-// hubAccounts maps the accounts file to config dirs: the hub ($KLAUDS_HUB, else ~/.claude) for "default".
-func (a *App) hubAccounts(p config.Paths, accts []config.Account) (hub string, out []hubsync.Account, err error) {
-	wd, err := a.Getwd()
-	if err != nil {
-		return "", nil, err
-	}
-
-	abs := func(d string) string {
-		if !filepath.IsAbs(d) {
-			d = filepath.Join(wd, d)
-		}
-
-		return filepath.Clean(d)
-	}
-
-	hub = p.Hub()
-	if h := a.Getenv("KLAUDS_HUB"); h != "" {
-		hub = abs(h)
-	}
-
-	for _, acct := range accts {
-		dir := hub
-		if !acct.IsDefault() {
-			dir = abs(acct.Dir)
-		}
-
-		out = append(out, hubsync.Account{Name: acct.Name, Dir: dir})
-	}
-
-	return hub, out, nil
-}
-
 // syncUsages are claude_sync.py's messages for a missing positional.
 var syncUsages = map[string]string{
 	"import-history": "usage: klauds import-history <old config dir> [--dry-run]",
@@ -248,15 +213,10 @@ func newSyncCmd(app *App, name, short string) *cobra.Command {
 
 // runSync is claude_sync.py's main once arguments are parsed.
 func (a *App) runSync(cmd *cobra.Command, p config.Paths, accts []config.Account, name string, o syncOpts) error {
-	hub, accounts, err := a.hubAccounts(p, accts)
+	s, accounts, err := a.core().Hubsync(p, accts, cmd.OutOrStdout(), o.dry)
 	if err != nil {
 		return err
 	}
-
-	s := hubsync.New(hubsync.Options{
-		Home: p.Home, UserHome: p.UserHome, Hub: hub, HubState: a.hubState(p), Out: cmd.OutOrStdout(),
-		Dry: o.dry, Now: a.now(), Claude: a.claudeBin(), Environ: a.Environ(), Running: a.openPIDs, GOOS: runtime.GOOS,
-	})
 
 	if err := checkSyncArgs(name, accounts, o); err != nil {
 		return err
@@ -330,37 +290,4 @@ func (a *App) absDir(p config.Paths, dir string) (string, error) {
 	}
 
 	return filepath.Join(wd, dir), nil
-}
-
-// openPIDs are the Claude sessions open on a config dir, from its sessions/<pid>.json files.
-func (a *App) openPIDs(dir string) []int {
-	open, err := session.NewLister().Open(dir)
-	if err != nil {
-		return nil
-	}
-
-	pids := make([]int, len(open))
-	for i, s := range open {
-		pids[i] = s.PID
-	}
-
-	return pids
-}
-
-func (a *App) hubState(p config.Paths) string {
-	if s := a.Getenv("KLAUDS_HUB_STATE"); s != "" {
-		return s
-	}
-
-	return filepath.Join(p.UserHome, ".claude.json")
-}
-
-// claudeBin is the real claude, found as the router finds it ("" when there is none).
-func (a *App) claudeBin() string {
-	c, err := route.FindClaude(a.Environ(), a.Self)
-	if err != nil {
-		return ""
-	}
-
-	return c
 }

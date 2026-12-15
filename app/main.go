@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -30,8 +31,39 @@ func init() {
 	application.RegisterEvent[tray.Snapshot](snapshotEvent)
 }
 
+// newPanel reads the process: a GUI app's PATH lacks ~/.local/bin, where claude and klauds live, so it is set
+// first, for the panel and every process it starts.
+func newPanel() *Panel {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = "/"
+	}
+
+	binDir := tray.BinDir(runtime.GOOS, home, os.Getenv("LOCALAPPDATA"))
+	env := tray.Environ(runtime.GOOS, binDir, os.Environ())
+
+	for _, kv := range env {
+		if path, ok := strings.CutPrefix(kv, "PATH="); ok {
+			_ = os.Setenv("PATH", path)
+		}
+	}
+
+	cli := tray.CLI(runtime.GOOS, binDir)
+
+	return &Panel{
+		core: core.Klauds{
+			Getenv:  os.Getenv,
+			Environ: func() []string { return env },
+			Getwd:   func() (string, error) { return home, nil },
+			// Skipped when looking for claude, as when the CLI runs: a router installed as claude is a link to it.
+			Self: cli,
+		},
+		home: home, cli: cli, env: env,
+	}
+}
+
 func main() {
-	panel := &Panel{core: core.Klauds{Getenv: os.Getenv}}
+	panel := newPanel()
 
 	app := application.New(application.Options{
 		Name:        "Klauds",

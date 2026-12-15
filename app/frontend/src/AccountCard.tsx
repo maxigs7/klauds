@@ -1,14 +1,17 @@
 import type { Account, Totals, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
-import { ago, cost, level, organizationLabel, plural, tokens, until } from './format'
+import type { Actions } from './actions'
+import { ago, cost, level, organizationLabel, plural, tilde, tokens, until } from './format'
+import { Menu, type MenuItem } from './Menu'
 
-export function AccountCard({ account }: { account: Account }) {
-  const identity = account.email
-    ? `${account.email} · ${organizationLabel(account.organization, account.email)}`
-    : 'Not signed in'
+export function AccountCard({ account, home, actions }: { account: Account; home: string; actions: Actions }) {
+  const signedIn = account.email != null
+  const identity = signedIn ? `${account.email} · ${organizationLabel(account.organization, account.email)}` : 'Not signed in'
+  const busy = actions.busy(account.name)
+  const notice = actions.notice(account.name)
 
   return (
-    <section className="card" aria-label={account.name}>
+    <section className="card" aria-label={account.name} aria-busy={busy}>
       <header className="card-header">
         <h2>{account.name}</h2>
         {account.isDefault && (
@@ -21,22 +24,82 @@ export function AccountCard({ account }: { account: Account }) {
             ● {account.sessions}
           </span>
         )}
+        {busy && <span className="spin small" aria-label="Working">↻</span>}
         <span className="spacer" />
-        <button
-          className="icon-button"
-          title="Open the account's config folder"
-          aria-label={`Open ${account.name} config folder`}
-          onClick={() => void Panel.OpenPath(account.configDir)}
-        >
-          ⧉
-        </button>
+        {notice && <span className="notice-inline">✓ {notice}</span>}
+        <Menu label="⋯" title={`${account.name} actions`} items={menuItems(account, identity, actions)} />
       </header>
       <p className="identity" title={identity}>
         {identity}
       </p>
       <Limits account={account} />
       <Activity account={account} />
+      <NewSession account={account} home={home} actions={actions} disabled={!signedIn} />
     </section>
+  )
+}
+
+function menuItems(account: Account, identity: string, actions: Actions): MenuItem[] {
+  const name = account.name
+  const items: MenuItem[] = []
+
+  if (account.email != null) {
+    items.push({
+      label: 'Sign Out…',
+      onSelect: () =>
+        actions.confirm({
+          title: `Sign out ${name}?`,
+          text: identity,
+          button: 'Sign Out',
+          onConfirm: () => actions.report(name, () => Panel.SignOut(name), 'Signed out'),
+        }),
+    })
+  } else {
+    items.push({ label: 'Sign In…', onSelect: () => actions.terminal(`Sign in ${name}`, () => Panel.SignIn(name)) })
+  }
+
+  items.push(
+    { label: 'Auth Status', onSelect: () => actions.report(name, () => Panel.AuthStatus(name)) },
+    { label: 'Sync Shared Config', onSelect: () => actions.report(name, () => Panel.Sync(name), 'Synced') },
+    { label: 'Pin a Folder…', onSelect: () => actions.report(name, () => Panel.PinFolder(name)) },
+    'separator',
+  )
+
+  const email = account.email
+  if (email != null) {
+    items.push({ label: 'Copy Email', onSelect: () => void Panel.CopyText(email) })
+  }
+  items.push({ label: 'Open Config Folder', onSelect: () => void Panel.OpenPath(account.configDir) })
+
+  const override = account.settingsOverride
+  if (override != null) {
+    items.push({ label: `Edit settings.${name}.json`, onSelect: () => void Panel.OpenFile(override) })
+  }
+
+  return items
+}
+
+function NewSession({ account, home, actions, disabled }: { account: Account; home: string; actions: Actions; disabled: boolean }) {
+  const name = account.name
+  const folders = account.sessionFolders ?? []
+  const open = (dir: string) => actions.terminal(`New session as ${name}`, () => Panel.OpenSession(name, dir))
+  const first = folders[0] ?? home
+
+  const items: MenuItem[] = folders.map((dir) => ({ label: tilde(dir, home), onSelect: () => open(dir) }))
+  if (folders.length > 0) items.push('separator')
+  items.push({ label: 'Home', onSelect: () => open(home) })
+
+  return (
+    <div className="new-session">
+      <button
+        disabled={disabled}
+        onClick={() => open('')}
+        title={`Open claude as ${name} in ${tilde(first, home)}; the arrow lists other folders`}
+      >
+        ＋ New Session
+      </button>
+      {!disabled && <Menu label="▾" title={`Other folders for ${name}`} items={items} className="icon-button chevron" />}
+    </div>
   )
 }
 

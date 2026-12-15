@@ -14,7 +14,10 @@ import (
 
 // Klauds reads what it needs from the process through its fields; tests pin them.
 type Klauds struct {
-	Getenv func(string) string
+	Getenv  func(string) string
+	Environ func() []string
+	Getwd   func() (string, error)
+	Self    string // the running executable, skipped when looking for claude
 	// Now and Sessions pin the clock and the open-session count; nil means the real ones.
 	Now      func() time.Time
 	Sessions func(configDir string) int
@@ -47,6 +50,14 @@ func (k Klauds) Accounts() (config.Paths, []config.Account, error) {
 	}
 
 	return p, accts, err
+}
+
+func (k Klauds) now() time.Time {
+	if k.Now != nil {
+		return k.Now()
+	}
+
+	return time.Now()
 }
 
 // Usage is the builder of the overview and the usage dashboard for p.

@@ -1,0 +1,200 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"time"
+
+	"github.com/maxigs7/klauds/internal/tray"
+)
+
+// actionTimeout bounds a claude or sync run the panel waits for.
+const actionTimeout = 2 * time.Minute
+
+// OpenSession opens claude as account in dir in a terminal; dir "" is the account's first session folder, else
+// the home folder.
+func (p *Panel) OpenSession(account, dir string) error {
+	if dir == "" {
+		dir = p.home
+
+		if snap := p.Snapshot(); snap.Overview != nil {
+			for _, a := range snap.Overview.Accounts {
+				if a.Name == account && len(a.SessionFolders) > 0 {
+					dir = a.SessionFolders[0]
+				}
+			}
+		}
+	}
+
+	return p.terminal(dir, "run", account)
+}
+
+// SignIn runs `klauds login <account>` in a terminal: the browser sign-in needs one.
+func (p *Panel) SignIn(account string) error { return p.terminal(p.home, "login", account) }
+
+// RunSetup runs `klauds setup` in a terminal; it asks before each change.
+func (p *Panel) RunSetup() error { return p.terminal(p.home, "setup") }
+
+// AuthStatus is `claude auth status` under account.
+func (p *Panel) AuthStatus(account string) tray.Report {
+	return p.claude(account+" auth status", account, "auth", "status")
+}
+
+// SignOut is `claude auth logout` under account; the panel asks first.
+func (p *Panel) SignOut(account string) tray.Report {
+	r := p.claude("Sign out "+account, account, "auth", "logout")
+	go p.refresh()
+
+	return r
+}
+
+// Sync copies the shared config into account, or into every account when account is "".
+func (p *Panel) Sync(account string) tray.Report {
+	title := "Sync all accounts"
+	if account != "" {
+		title = "Sync " + account
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout)
+	defer cancel()
+
+	var out bytes.Buffer
+
+	err := p.core.Sync(ctx, &out, account)
+	go p.refresh()
+
+	return tray.NewReport(title, out.String(), err)
+}
+
+// PinFolder asks for a folder and pins it to account; a cancelled picker is an OK report with no text.
+func (p *Panel) PinFolder(account string) tray.Report {
+	title := "Pin a folder to " + account
+
+	dir, err := p.app.Dialog.OpenFile().
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		CanCreateDirectories(true).
+		SetTitle(title).
+		SetMessage("Claude sessions in this folder will run as " + account + ".").
+		SetButtonText("Pin").
+		PromptForSingleSelection()
+	if err != nil || dir == "" {
+		return tray.Report{Title: title, OK: true}
+	}
+
+	paths, acct, err := p.core.Account(account)
+	if err != nil {
+		return tray.NewReport(title, "", err)
+	}
+
+	pinned, err := p.core.Pin(context.Background(), paths, acct, dir)
+	if err != nil {
+		return tray.NewReport(title, "", err)
+	}
+
+	text := fmt.Sprintf("Pinned %s to %s.", pinned.Dir, pinned.Account)
+	if pinned.NotIgnored {
+		text += "\nThe marker is not git-ignored here; add .klauds-account to your global gitignore."
+	}
+
+	go p.refresh()
+
+	return tray.Report{Title: title, OK: true, Text: text}
+}
+
+// CopyText puts text (an email) on the clipboard.
+func (p *Panel) CopyText(text string) bool { return p.app.Clipboard.SetText(text) }
+
+// OpenFile opens a file (an account's settings override) with its default app.
+func (p *Panel) OpenFile(path string) error { return p.app.Browser.OpenFile(path) }
+
+func (p *Panel) claude(title, account string, args ...string) tray.Report {
+	_, acct, err := p.core.Account(account)
+	if err != nil {
+		return tray.NewReport(title, "", err)
+	}
+
+	c, err := p.core.Claude(acct, args...)
+	if err != nil {
+		return tray.NewReport(title, "", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, c.Path, c.Args...) // #nosec G204 -- the real claude, args fixed by the caller
+	cmd.Env, cmd.Dir = c.Env, p.home
+	out, err := cmd.CombinedOutput()
+
+	return tray.NewReport(title, string(out), err)
+}
+
+// terminal opens a terminal running the klauds CLI with args in dir.
+func (p *Panel) terminal(dir string, args ...string) error {
+	cli := p.cli
+	if _, err := os.Stat(cli); err != nil {
+		found, err := exec.LookPath("klauds")
+		if err != nil {
+			return fmt.Errorf("klauds not found at %s (install it first)", cli)
+		}
+
+		cli = found
+	}
+
+	l, err := tray.Terminal(runtime.GOOS, "", dir, append([]string{cli}, args...), exec.LookPath, os.Getenv)
+	if err != nil {
+		return err
+	}
+
+	argv := l.Args
+	if l.Script != "" {
+		script, err := writeScript(l.Script)
+		if err != nil {
+			return err
+		}
+
+		argv = append(argv, script)
+	}
+
+	cmd := exec.CommandContext(context.Background(), argv[0], argv[1:]...) // #nosec G204 -- a terminal from a fixed list
+	cmd.Env, cmd.Dir = p.env, dir
+
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+
+	go func() { _ = cmd.Wait() }()
+
+	p.window.Hide()
+
+	return nil
+}
+
+// writeScript writes a self-deleting .command file the macOS terminal runs.
+func writeScript(script string) (string, error) {
+	f, err := os.CreateTemp("", "klauds-*.command")
+	if err != nil {
+		return "", err
+	}
+
+	_, err = f.WriteString(script)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+
+	if err == nil {
+		err = os.Chmod(f.Name(), 0o700) // #nosec G302 -- the terminal runs it; only the user can read it
+	}
+
+	if err != nil {
+		_ = os.Remove(f.Name())
+
+		return "", err
+	}
+
+	return f.Name(), nil
+}

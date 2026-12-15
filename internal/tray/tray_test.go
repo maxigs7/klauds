@@ -6,6 +6,8 @@ import (
 	"image"
 	"image/png"
 	"math"
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/maxigs7/klauds/internal/usage"
@@ -22,7 +24,7 @@ func TestFromUsage(t *testing.T) {
 			{
 				Name: "work", ConfigDir: "/u/.klauds/work",
 				Email: json.RawMessage(`"ana@work.test"`), Organization: json.RawMessage(`"Work"`),
-				Sessions: new(2),
+				Sessions: new(2), RecentDirs: []string{"/u/src/api"}, Routes: []string{"~/src", "*", "/u/src/api"},
 				Limits: &usage.Limits{
 					FiveHour:  &usage.Window{Used: usage.Num{F: 91}, ResetPassed: true},
 					SevenDay:  &usage.Window{Used: usage.Num{F: 42.5, Float: true}, ResetsAt: &resets},
@@ -37,9 +39,9 @@ func TestFromUsage(t *testing.T) {
 		},
 	}
 
-	o := FromUsage(in)
+	o := FromUsage(in, "/u")
 
-	if o.GeneratedAt != in.GeneratedAt || o.ConfigHome != "/cfg" || len(o.Accounts) != 3 {
+	if o.GeneratedAt != in.GeneratedAt || o.ConfigHome != "/cfg" || o.Home != "/u" || len(o.Accounts) != 3 {
 		t.Fatalf("overview = %+v", o)
 	}
 
@@ -65,6 +67,14 @@ func TestFromUsage(t *testing.T) {
 		t.Errorf("today = %+v", work.Activity.Today)
 	}
 
+	if want := []string{"/u/src/api", filepath.Join("/u", "src")}; !slices.Equal(work.SessionFolders, want) {
+		t.Errorf("session folders = %q, want %q", work.SessionFolders, want)
+	}
+
+	if fresh.SessionFolders == nil {
+		t.Error("session folders should be empty, not nil")
+	}
+
 	// The 91% window reset since it was seen: the peak is the live 42.5%.
 	if o.Peak == nil || *o.Peak != 42.5 {
 		t.Errorf("peak = %v, want 42.5", o.Peak)
@@ -74,7 +84,7 @@ func TestFromUsage(t *testing.T) {
 func TestPeakUnknown(t *testing.T) {
 	t.Parallel()
 
-	if p := FromUsage(usage.Overview{Accounts: []usage.AccountState{{Name: "a"}}}).Peak; p != nil {
+	if p := FromUsage(usage.Overview{Accounts: []usage.AccountState{{Name: "a"}}}, "/u").Peak; p != nil {
 		t.Errorf("peak = %v, want nil without limits", *p)
 	}
 }
