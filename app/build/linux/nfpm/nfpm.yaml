@@ -6,7 +6,8 @@
 name: "klauds-app"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.0.0"
+# The release version; release-app.sh sets it from VERSION (else 0.0.0).
+version: "${KLAUDS_VERSION}"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
@@ -19,6 +20,10 @@ release: "1"
 contents:
   - src: "./bin/klauds-app"
     dst: "/usr/local/bin/klauds-app"
+  # The klauds CLI the app installs on first run (internal/tray BundledCLI: ../lib/klauds-app/klauds).
+  - src: "./bin/klauds"
+    dst: "/usr/local/lib/klauds-app/klauds"
+    type: tree
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/klauds-app.png"
   - src: "./build/linux/klauds-app.desktop"

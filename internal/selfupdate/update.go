@@ -25,13 +25,16 @@ import (
 
 // Options wire a run to the process (or to fixtures in tests).
 type Options struct {
-	Self     string // the running klauds, symlinks resolved
-	Managed  string // the release install folder (its bin/ holds klauds)
-	Repo     string // owner/name
-	APIBase  string // https://api.github.com
-	BaseURL  string // the release's download folder; "" means github.com/<repo>/releases/download/v<latest>
-	Current  string // this build's version
-	App      string // KLAUDS_APP: the Klauds.app to update, "" to look in the usual places
+	Self    string // the running klauds, symlinks resolved
+	Managed string // the release install folder (its bin/ holds klauds)
+	Repo    string // owner/name
+	APIBase string // https://api.github.com
+	BaseURL string // the release's download folder; "" means github.com/<repo>/releases/download/v<latest>
+	Current string // this build's version
+	App     string // KLAUDS_APP: the Klauds.app (KlaudsBar) to update, "" to look in the usual places
+	// Desktop is KLAUDS_DESKTOP: the Wails app to update (its .app or .exe), "" to look where its packages install
+	// it (macOS, Windows; a deb / rpm is its package manager's).
+	Desktop  string
 	UserHome string
 	GOOS     string
 	Check    bool // only report
@@ -54,8 +57,10 @@ func Update(ctx context.Context, o Options) (int, error) {
 	}
 
 	app, appVersion := findApp(o)
+	desktop, desktopVersion := findDesktop(o)
 	cliOld := Older(o.Current, latest)
 	appOld := app != "" && Older(appVersion, latest)
+	desktopOld := desktop != "" && Older(desktopVersion, latest)
 
 	if cliOld {
 		_, _ = fmt.Fprintf(o.Out, "klauds %s -> %s\n", o.Current, latest)
@@ -63,19 +68,10 @@ func Update(ctx context.Context, o Options) (int, error) {
 		_, _ = fmt.Fprintf(o.Out, "klauds %s is up to date\n", o.Current)
 	}
 
-	switch {
-	case appOld:
-		_, _ = fmt.Fprintf(o.Out, "Klauds.app %s -> %s\n", appVersion, latest)
-	case app != "":
-		_, _ = fmt.Fprintf(o.Out, "Klauds.app %s is up to date\n", appVersion)
-	}
+	appOld = reportApp(o, "Klauds.app", app, appVersion, latest, appOld, "Klauds.dmg")
+	desktopOld = reportApp(o, "Klauds app", desktop, desktopVersion, latest, desktopOld, "the release")
 
-	if appOld && !writable(filepath.Dir(app)) {
-		_, _ = fmt.Fprintf(o.Err, "note: %s is not writable: update %s from Klauds.dmg by hand\n", filepath.Dir(app), app)
-		appOld = false
-	}
-
-	if o.Check || (!cliOld && !appOld) {
+	if o.Check || (!cliOld && !appOld && !desktopOld) {
 		return 0, nil
 	}
 
@@ -83,7 +79,84 @@ func Update(ctx context.Context, o Options) (int, error) {
 		app = ""
 	}
 
-	return install(ctx, o, latest, app)
+	if !desktopOld {
+		desktop = ""
+	}
+
+	return install(ctx, o, latest, app, desktop)
+}
+
+// reportApp prints an app's state and reports whether the installer may replace it (its folder is writable).
+func reportApp(o Options, label, path, version, latest string, old bool, source string) bool {
+	switch {
+	case old:
+		_, _ = fmt.Fprintf(o.Out, "%s %s -> %s\n", label, version, latest)
+	case path != "":
+		_, _ = fmt.Fprintf(o.Out, "%s %s is up to date\n", label, version)
+	}
+
+	if old && !writable(filepath.Dir(path)) {
+		_, _ = fmt.Fprintf(o.Err, "note: %s is not writable: update %s from %s by hand\n", filepath.Dir(path), path, source)
+
+		return false
+	}
+
+	return old
+}
+
+// DesktopID is the Wails app's bundle identifier (app/build/config.yml).
+const DesktopID = "dev.klauds.app"
+
+var bundleID = regexp.MustCompile(`<key>CFBundleIdentifier</key>\s*<string>([^<]*)</string>`)
+
+// findDesktop is the Wails app updated with the CLI: KLAUDS_DESKTOP, else on macOS a bundle with DesktopID in
+// ~/Applications or /Applications, on Windows the per-user install. Its version is the one of the klauds it carries
+// ("0" when unreadable).
+func findDesktop(o Options) (path, version string) {
+	path = o.Desktop
+	if path == "" {
+		path = defaultDesktop(o)
+	}
+
+	if path == "" {
+		return "", ""
+	}
+
+	if _, err := os.Stat(path); err != nil {
+		return "", ""
+	}
+
+	tree := filepath.Join(filepath.Dir(path), "klauds")
+	if o.GOOS == "darwin" {
+		tree = filepath.Join(path, "Contents", "Resources", "klauds")
+	}
+
+	b, err := os.ReadFile(filepath.Join(tree, "VERSION")) // #nosec G304 -- the app's own CLI tree
+	if v := strings.TrimSpace(string(b)); err == nil && v != "" {
+		return path, v
+	}
+
+	return path, "0"
+}
+
+func defaultDesktop(o Options) string {
+	switch o.GOOS {
+	case "darwin":
+		for _, dir := range []string{filepath.Join(o.UserHome, "Applications"), "/Applications"} {
+			apps, _ := filepath.Glob(filepath.Join(dir, "*.app"))
+			for _, a := range apps {
+				b, _ := os.ReadFile(filepath.Join(a, "Contents", "Info.plist")) // #nosec G304 -- an app's Info.plist
+				if m := bundleID.FindSubmatch(b); m != nil && string(m[1]) == DesktopID {
+					return a
+				}
+			}
+		}
+	case "windows":
+		// Managed is %LOCALAPPDATA%\Klauds; the per-user NSIS install is %LOCALAPPDATA%\Programs\Klauds.
+		return filepath.Join(filepath.Dir(o.Managed), "Programs", "Klauds", "klauds-app.exe")
+	}
+
+	return ""
 }
 
 // checkManaged refuses a klauds that does not run from the release install (a git checkout updates itself).
@@ -214,7 +287,7 @@ func writable(dir string) bool {
 }
 
 // install fetches the release's installer, checks it and runs it for the install folder (and the app).
-func install(ctx context.Context, o Options, latest, app string) (int, error) {
+func install(ctx context.Context, o Options, latest, app, desktop string) (int, error) {
 	base := o.BaseURL
 	if base == "" {
 		base = "https://github.com/" + o.Repo + "/releases/download/v" + latest
@@ -253,12 +326,16 @@ func install(ctx context.Context, o Options, latest, app string) (int, error) {
 	env := slices.DeleteFunc(slices.Clone(o.Environ), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
 
-		return slices.Contains([]string{"KLAUDS_APP", "KLAUDS_VERSION", "KLAUDS_NO_SETUP", "KLAUDS_INSTALL_DIR"}, k)
+		return slices.Contains([]string{"KLAUDS_APP", "KLAUDS_DESKTOP", "KLAUDS_VERSION", "KLAUDS_NO_SETUP", "KLAUDS_INSTALL_DIR"}, k)
 	})
 	env = append(env, "KLAUDS_VERSION=v"+latest, "KLAUDS_NO_SETUP=1", "KLAUDS_INSTALL_DIR="+o.Managed)
 
 	if app != "" {
 		env = append(env, "KLAUDS_APP="+app)
+	}
+
+	if desktop != "" {
+		env = append(env, "KLAUDS_DESKTOP="+desktop)
 	}
 
 	return o.Run(ctx, path, env)

@@ -30,3 +30,4 @@ xcuserdata/
 # Go port (Makefile, GoReleaser snapshot)
 /build/
 /dist-go/
+/dist-app/

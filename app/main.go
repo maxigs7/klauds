@@ -54,6 +54,11 @@ func newPanel() *Panel {
 		configDir = home
 	}
 
+	exe, err := os.Executable()
+	if err != nil {
+		exe = ""
+	}
+
 	p := &Panel{
 		core: core.Klauds{
 			Getenv:  os.Getenv,
@@ -62,7 +67,9 @@ func newPanel() *Panel {
 			// Skipped when looking for claude, as when the CLI runs: a router installed as claude is a link to it.
 			Self: cli,
 		},
-		home: home, cli: cli, env: env,
+		home: home, cli: cli, env: env, binDir: binDir,
+		bundled:      tray.BundledCLI(runtime.GOOS, exe),
+		managed:      tray.ManagedDir(runtime.GOOS, home, os.Getenv("LOCALAPPDATA"), os.Getenv("XDG_DATA_HOME")),
 		settingsFile: tray.SettingsFile(configDir), reset: make(chan struct{}, 1),
 	}
 	p.loadSettings()

@@ -13,7 +13,10 @@
 #      KLAUDS_BASE_URL (download folder, overrides both; e.g. file:///path/to/dist for testing),
 #      KLAUDS_INSTALL_DIR, KLAUDS_BIN_DIR (default ~/.local/bin), KLAUDS_NO_SETUP=1 (skip the wizard),
 #      KLAUDS_FORCE=1, KLAUDS_APP (macOS: a Klauds.app to replace with the release's Klauds.dmg; `klauds update`
-#      sets it), KLAUDS_APP_RELAUNCH=0 (leave a running app alone; the app sets it when it updates itself).
+#      sets it), KLAUDS_APP_RELAUNCH=0 (leave a running app alone; the app sets it when it updates itself),
+#      KLAUDS_DESKTOP (macOS: the Klauds app, which replaces the menu bar app at the end of the alpha, from
+#      KlaudsApp.dmg; 1 means /Applications, else ~/Applications; `klauds update` sets it to the installed one. On
+#      Linux install the release's .deb or .rpm instead).
 set -eu
 
 REPO="${KLAUDS_REPO:-maxigs7/klauds}"
@@ -44,6 +47,11 @@ case "$(uname -s)" in
 esac
 [ -z "${KLAUDS_APP:-}" ] || [ "$os" = darwin ] || die "KLAUDS_APP: the menu bar app is macOS only"
 BIN_DIR="${KLAUDS_BIN_DIR:-$HOME/.local/bin}"
+DESKTOP="${KLAUDS_DESKTOP:-}"
+[ -z "$DESKTOP" ] || [ "$os" = darwin ] || die "KLAUDS_DESKTOP: on Linux install the release's .deb or .rpm"
+if [ "$DESKTOP" = 1 ]; then
+  if [ -w /Applications ]; then DESKTOP="/Applications/Klauds (new).app"; else DESKTOP="$HOME/Applications/Klauds (new).app"; fi
+fi
 ARCHIVE="klauds_${os}_${arch}.tar.gz"
 
 existing="$BIN_DIR/klauds"
@@ -85,6 +93,21 @@ if [ -n "${KLAUDS_APP:-}" ]; then
   [ -d "$mnt/Klauds.app" ] || die "Klauds.dmg holds no Klauds.app"
   rm -rf "$KLAUDS_APP.new"
   ditto "$mnt/Klauds.app" "$KLAUDS_APP.new"
+  hdiutil detach -quiet "$mnt"
+  mnt=""
+fi
+
+# The Klauds app: unpacked next to its place now, swapped in after the CLI.
+if [ -n "$DESKTOP" ]; then
+  fetch KlaudsApp.dmg
+  mnt="$tmp/mnt"
+  mkdir "$mnt"
+  hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$tmp/KlaudsApp.dmg"
+  src="$(find "$mnt" -maxdepth 1 -name '*.app' -print -quit)"
+  [ -n "$src" ] || die "KlaudsApp.dmg holds no app"
+  mkdir -p "$(dirname "$DESKTOP")"
+  rm -rf "$DESKTOP.new"
+  ditto "$src" "$DESKTOP.new"
   hdiutil detach -quiet "$mnt"
   mnt=""
 fi
@@ -131,6 +154,21 @@ if [ -n "${KLAUDS_APP:-}" ]; then
   rm -rf "$KLAUDS_APP.old"
   say "installed Klauds.app $(/usr/bin/defaults read "$KLAUDS_APP/Contents/Info" CFBundleShortVersionString) in $KLAUDS_APP"
   [ "$relaunch" = 0 ] || open "$KLAUDS_APP"
+fi
+
+if [ -n "$DESKTOP" ]; then
+  relaunch=0
+  if [ "${KLAUDS_APP_RELAUNCH:-1}" = 1 ] && pgrep -x klauds-app >/dev/null; then
+    relaunch=1
+    pkill -x klauds-app || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x klauds-app >/dev/null || break; sleep 0.3; done
+  fi
+  rm -rf "$DESKTOP.old"
+  [ ! -e "$DESKTOP" ] || mv "$DESKTOP" "$DESKTOP.old"
+  mv "$DESKTOP.new" "$DESKTOP"
+  rm -rf "$DESKTOP.old"
+  say "installed the Klauds app in $DESKTOP"
+  [ "$relaunch" = 0 ] || open "$DESKTOP"
 fi
 
 # Under `curl | bash` stdin is the script itself: the wizard reads the terminal directly.

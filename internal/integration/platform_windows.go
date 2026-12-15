@@ -116,3 +116,27 @@ func broadcastEnvironmentChange() {
 	_, _, _ = procSendMessageTimeoutW.Call(hwndBroadcast, wmSettingChange, 0, uintptr(unsafe.Pointer(env)), // #nosec G103 -- Win32 call
 		smtoAbortIfHung, timeoutMillis, uintptr(unsafe.Pointer(&result))) // #nosec G103 -- Win32 call
 }
+
+// AddUserPath appends dir to the user PATH in the registry unless it is there already (as install.ps1 does).
+func AddUserPath(dir string) error {
+	var reg registryPath
+
+	dirs, err := reg.User()
+	if err != nil {
+		return err
+	}
+
+	want := strings.TrimRight(dir, `\`)
+
+	for _, d := range dirs {
+		if x, err := registry.ExpandString(d); err == nil {
+			d = x // %LOCALAPPDATA%\Klauds\bin
+		}
+
+		if strings.EqualFold(strings.TrimRight(d, `\`), want) {
+			return nil
+		}
+	}
+
+	return reg.SetUser(append(dirs, dir))
+}
