@@ -183,6 +183,18 @@ func (p *Panel) InstallCLI() tray.Report {
 	return tray.NewReport(title, text, err)
 }
 
+// refreshCLI brings an installed klauds older than the app's up to date at start, as KlaudsBar does; a missing one
+// is the user's to install from the panel.
+func (p *Panel) refreshCLI() {
+	if tray.CLIState(p.bundled, p.managed, p.cli) != tray.CLIOutdated {
+		return
+	}
+
+	if r := p.InstallCLI(); !r.OK {
+		log.Printf("updating the installed klauds: %s", r.Text)
+	}
+}
+
 func readFile(path string) string {
 	b, _ := os.ReadFile(path) // #nosec G304 -- the installed CLI's VERSION
 

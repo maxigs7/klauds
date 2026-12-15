@@ -29,7 +29,7 @@ type Settings struct {
 
 // DefaultSettings are KlaudsBar's defaults.
 func DefaultSettings() Settings {
-	return Settings{RefreshSeconds: defaultRefresh, CheckUpdates: true}
+	return Settings{RefreshSeconds: defaultRefresh, ShowPercentage: true, CheckUpdates: true}
 }
 
 // Normalized keeps the refresh interval within bounds (0 means the default).
