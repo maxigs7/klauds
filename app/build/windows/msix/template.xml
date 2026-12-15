@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="klauds-app"
+        Arguments=""
+        InstallLocation="C:\Program Files\klauds\Klauds">
+    </Installer>
+    <PackageInformation
+        PackageName="Klauds"
+        PackageDisplayName="Klauds"
+        PublisherName="CN=klauds"
+        PublisherDisplayName="klauds"
+        Version="0.0.0.0"
+        PackageDescription="Claude Code accounts in the menu bar">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="dev.klauds.app"
+                Description="Claude Code accounts in the menu bar"
+                DisplayName="Klauds"
+                ExecutableName="klauds-app"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>Klauds</DisplayName>
+            <PublisherDisplayName>klauds</PublisherDisplayName>
+            <Description>Claude Code accounts in the menu bar</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="klauds-app.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>

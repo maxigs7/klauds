@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Klauds
+Comment=Claude Code accounts in the menu bar
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/klauds-app %u
+Terminal=false
+Type=Application
+Icon=klauds-app
+Categories=Utility;
+StartupWMClass=klauds-app
+
+ 

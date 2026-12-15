@@ -23,6 +23,11 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Linux deps of the tray app (GTK4, WebKitGTK 6.0; app/ builds with CGO)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
       - run: go vet -tags integration ./...
       - name: go vet (windows)
         run: GOOS=windows go vet -tags integration ./...

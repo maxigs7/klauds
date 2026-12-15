@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: A0 and A1 done (A0: macOS checked by hand; Windows and Linux built and packaged by CI, checked by hand in A2). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: A0 and A1 done, A2 built (macOS checked by hand; Windows and Linux built and packaged by CI, their manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
@@ -15,7 +15,7 @@ Non-goals: new features beyond KlaudsBar (they come after the cutover), plan lim
 | Topic | Decision | Why |
 |---|---|---|
 | Framework | Wails v3 (stable since v3.0.0, Oct 2026) | Go like the CLI; tray with a window attached to the icon; native webview, small binary. |
-| Module | Same Go module, new `cmd/klauds-app` | `internal/` packages are importable inside the module: no `pkg/` API to maintain. |
+| Module | Same Go module, `main` package in `app/` | `internal/` packages are importable inside the module: no `pkg/` API to maintain. |
 | Data | In-process calls to the domain packages, no `klauds overview` subprocess | One build, one version; typed results instead of parsing JSON or command output. |
 | CLI stays the installer | The app bundles the `klauds` binary and installs it in the managed dir, as KlaudsBar does | The router (`klauds-route`) must exist on `PATH` without the app running. |
 | Frontend | React + TypeScript (strict), Vite, pnpm, in `app/frontend` | Team stack; Wails generates TS bindings for the Go services. |
@@ -35,16 +35,16 @@ Non-goals: new features beyond KlaudsBar (they come after the cutover), plan lim
 ## Layout
 
 ```
-cmd/klauds-app/main.go     Wails application: tray, window, services; embeds app/frontend/dist
 internal/
   core/                    use cases shared by cli and app (new, see Architecture)
-  app/                     Wails services (bindings), tray icon rendering, OS glue (terminal, autostart)
-    terminal_{darwin,windows,linux}.go
-    autostart_{darwin,windows,linux}.go
+  tray/                    app logic without Wails: panel view model, tray icon rendering; later terminal and
+                           autostart commands (pure, tested with CGO off)
   cli/                     cobra only: flags, output; calls core
 app/
+  main.go, *.go            package main: Wails application, tray, window, the Panel service; embeds frontend/dist
   frontend/                React + TS: panel, account cards, settings
-  build/                   Wails build assets: icons, Info.plist, NSIS, .desktop (whatever the spike shows is needed)
+  build/                   Wails build assets: icons, Info.plist, NSIS, nfpm, .desktop
+  Taskfile.yml             wails3 task build / package per OS
 menubar/                   KlaudsBar (Swift), deleted at the cutover
 ```
 
@@ -143,6 +143,29 @@ As built:
 look as KlaudsBar (bot logo `menubar/icon/klauds.svg`). Runs from a dev build on the three OSes, where it also
 goes through the A0 manual checks (Windows, GNOME + AppIndicator, KDE). Delete `spikes/app` and its workflow.
 
+As built:
+- `app/` is the `main` package, not `cmd/klauds-app`: `//go:embed` cannot reach `../app/frontend/dist`, and the
+  Wails Taskfile builds from the folder that holds `main.go`. Initialized as `klauds-app` (bundle id
+  `dev.klauds.app`, KlaudsBar keeps `dev.klauds.menubar` until the cutover), `LSUIElement` set, app icon from
+  `menubar/icon/main.swift`; the template's Icon Composer files are dropped so the `.icns` comes from that PNG.
+- `internal/tray`: `FromUsage` turns `usage.Overview` into a typed, camelCase `Overview` (email and organization
+  `*string`, numbers plain), plus `Peak` (KlaudsBar's `peakUsage`: the highest live window, windows that reset
+  ignored). `Icon(usage, style)` draws KlaudsBar's `BotMark` in pure Go (signed-distance shapes, 4x4 supersampling):
+  a 44 px template image on macOS, 64 px light and dark icons elsewhere (`SetIcon` + `SetDarkModeIcon`).
+- `app.Panel` service: `Snapshot()`, `Refresh()`, `FitHeight(h)`, `OpenConfigFolder()`, `OpenPath(p)`, `Quit()`.
+  It refreshes every 60 s and when the panel opens (one build at a time) and sends each result as the typed
+  `snapshot` event; no accounts file is `needsSetup` (the panel tells to run `klauds setup`).
+- Panel: header with "updated … ago" and refresh, one card per account (default badge, open sessions, identity,
+  5 h and week bars with reset times and KlaudsBar's 60 / 80 % colors, today / 7 days totals), footer with Open
+  Config Folder and Quit. Tray menu: Show, Refresh, Open Config Folder, Quit. Single instance: a second launch
+  opens the panel.
+- `frontend/dist/.gitkeep` is committed (vite copies it back from `public/`) so `go build ./...` works without
+  a frontend build. The Go workflows install GTK4 / WebKitGTK 6.0 on Linux, since `./...` now includes `app/`;
+  gosec runs from `go install` instead of its container for the same reason. `app.yml` packages the app on the
+  three runners (replaces `app-spike.yml`).
+- Checked on macOS against a scratch config: panel under the icon, height follows the content, icon filled to
+  the peak. Still open: the A0 manual checks on Windows, GNOME + AppIndicator and KDE with the CI packages.
+
 ### A3. Actions
 
 Extract to core and wire in the app: sync (one / all), status, logout, pin. Terminal launchers per OS for
@@ -155,8 +178,7 @@ Settings window: terminal, refresh interval, launch at login. Update check and i
 
 ### A5. Distribution
 
-- CI: `app.yml` on the three runners: build, Go tests with CGO for `internal/app`, `tsc --noEmit`, frontend lint.
-  Linux job installs the webkit2gtk dev package.
+- CI: `app.yml` (packages on the three runners since A2) adds frontend lint; `tsc` already runs in the build.
 - Release: per-OS app jobs upload their artifacts; one final job writes `SHA256SUMS` over all assets. `release.sh`
   stops building the Swift app.
 - Installers: `klauds-install.sh` (macOS / Linux) and `install.ps1` install the app next to the CLI, opt-out by env.
@@ -170,8 +192,8 @@ The app matches KlaudsBar on macOS (checklist from the Features table, run by ha
 ## Testing
 
 - `internal/core`: unit tests with the existing fixtures; CLI tests unchanged prove the extraction.
-- `internal/app`: tests for icon rendering and terminal command building (pure functions); OS calls behind small
-  interfaces.
+- `internal/tray`: tests for the view model, the peak and icon rendering, and later terminal command building
+  (pure functions); OS calls behind small interfaces.
 - Frontend: type-check and lint; component tests only where there is logic (formatting, ordering).
 - Manual checklist per OS per release candidate (tray, panel, each action).
 
