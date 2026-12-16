@@ -1,5 +1,5 @@
 // Package jsonc parses editor settings files (JSON with // and /* */ comments and trailing commas) and sets or
-// removes top-level members in place, so comments and formatting elsewhere survive. Port of
+// removes members in place, so comments and formatting elsewhere survive. Port of
 // lib/integrations/jsonc.py: callers re-parse the result and compare it with what they meant to write, so a
 // scanner mistake cannot corrupt a file.
 package jsonc
@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/maxigs7/klauds/internal/pyjson"
@@ -404,6 +405,11 @@ func Render(value any, indent string) string {
 
 // SetMember sets top-level key to value: replaces its value in place, or adds it as the last member.
 func SetMember(t, key string, value any) (string, error) {
+	return setMember(t, key, func(indent string) string { return Render(value, indent) })
+}
+
+// setMember is SetMember with the value's text made by render, given the indent of the members.
+func setMember(t, key string, render func(indent string) string) (string, error) {
 	openIdx, closeIdx, ms, err := Members(t)
 	if err != nil {
 		return "", err
@@ -413,11 +419,11 @@ func SetMember(t, key string, value any) (string, error) {
 
 	for _, m := range ms {
 		if m.Key == key {
-			return t[:m.ValueStart] + Render(value, ind) + t[m.ValueEnd:], nil
+			return t[:m.ValueStart] + render(ind) + t[m.ValueEnd:], nil
 		}
 	}
 
-	line := pyjson.String(key, true) + ": " + Render(value, ind)
+	line := pyjson.String(key, true) + ": " + render(ind)
 
 	if ls := lineStart(t, closeIdx); ls > openIdx && strings.TrimSpace(t[ls:closeIdx]) == "" {
 		// '}' on its own line: add a line above it, and a comma after the last member.
@@ -484,6 +490,77 @@ func RemoveMember(t, key string) (string, error) {
 		}
 
 		return t, nil
+	}
+
+	return t, nil
+}
+
+// SetPath sets the member at path (keys from the top level down) to value, adding the objects missing on the way.
+func SetPath(t string, path []string, value any) (string, error) {
+	key, rest := path[0], path[1:]
+	if len(rest) == 0 {
+		return SetMember(t, key, value)
+	}
+
+	_, _, ms, err := Members(t)
+	if err != nil {
+		return "", err
+	}
+
+	for _, m := range ms {
+		if m.Key != key {
+			continue
+		}
+
+		v := t[m.ValueStart:m.ValueEnd]
+		if strings.HasPrefix(v, "{") && strings.TrimSpace(v[1:len(v)-1]) == "" {
+			break // nothing inside to take the indent from: write it anew
+		}
+
+		if v, err = SetPath(v, rest, value); err != nil {
+			return "", fmt.Errorf("%s: %w", key, err)
+		}
+
+		return t[:m.ValueStart] + v + t[m.ValueEnd:], nil
+	}
+
+	for _, k := range slices.Backward(rest) {
+		value = map[string]any{k: value}
+	}
+
+	b, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return "", err
+	}
+
+	return setMember(t, key, func(indent string) string {
+		return strings.ReplaceAll(string(b), "\n", "\n"+indent)
+	})
+}
+
+// RemovePath deletes the member at path, if it is there.
+func RemovePath(t string, path []string) (string, error) {
+	key, rest := path[0], path[1:]
+	if len(rest) == 0 {
+		return RemoveMember(t, key)
+	}
+
+	_, _, ms, err := Members(t)
+	if err != nil {
+		return "", err
+	}
+
+	for _, m := range ms {
+		if m.Key != key {
+			continue
+		}
+
+		v, err := RemovePath(t[m.ValueStart:m.ValueEnd], rest)
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", key, err)
+		}
+
+		return t[:m.ValueStart] + v + t[m.ValueEnd:], nil
 	}
 
 	return t, nil

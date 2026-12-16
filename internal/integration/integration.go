@@ -202,12 +202,17 @@ func isFile(p string) bool {
 	return err == nil && st.Mode().IsRegular()
 }
 
-const goosWindows = "windows"
+const (
+	goosDarwin  = "darwin"
+	goosWindows = "windows"
+)
 
 // All returns every host this OS knows, in listing order.
 func All(env Env) []Host {
 	hosts := platformHosts(env)
 	hosts = append(hosts, shellHosts(env)...)
 
-	return append(hosts, vscodeHosts(env)...)
+	hosts = append(hosts, vscodeHosts(env)...)
+
+	return append(hosts, newZed(env))
 }

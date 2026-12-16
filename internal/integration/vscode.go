@@ -61,7 +61,7 @@ func (h *vscode) installed() bool {
 	}
 
 	switch runtime.GOOS {
-	case "darwin":
+	case goosDarwin:
 		return isDir(filepath.Join("/Applications", h.v.macApp))
 	case goosWindows:
 		if local := h.env.Getenv("LOCALAPPDATA"); local != "" && isDir(filepath.Join(local, "Programs", h.v.winDir)) {
@@ -69,7 +69,7 @@ func (h *vscode) installed() bool {
 		}
 	}
 
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS != goosDarwin {
 		_, err := h.env.LookPath(h.v.cli)
 
 		return err == nil
@@ -173,19 +173,23 @@ func (h *vscode) checkData(data map[string]any, where string) Check {
 	}
 }
 
-// write re-parses the edited text and writes it only when it holds exactly the expected settings.
 func (h *vscode) write(ctx *Ctx, text string, expected map[string]any, msg string) error {
+	return writeSettings(ctx, h.v.name, h.settings, text, expected, msg)
+}
+
+// writeSettings re-parses the edited text and writes it only when it holds exactly the expected settings.
+func writeSettings(ctx *Ctx, owner, path, text string, expected map[string]any, msg string) error {
 	after, err := load(text)
 	if err != nil {
-		return fmt.Errorf("edit of %s produced invalid JSONC (%w); nothing written", h.settings, err)
+		return fmt.Errorf("edit of %s produced invalid JSONC (%w); nothing written", path, err)
 	}
 
 	if !jsonc.Equal(after, expected) {
-		return fmt.Errorf("edit of %s changed more than intended; nothing written", h.settings)
+		return fmt.Errorf("edit of %s changed more than intended; nothing written", path)
 	}
 
 	if ctx.Act(msg) {
-		return ctx.WriteText(h.v.name, h.settings, text)
+		return ctx.WriteText(owner, path, text)
 	}
 
 	return nil
@@ -342,7 +346,7 @@ func unsetWrapper(text string, before map[string]any) (string, map[string]any, e
 // $XDG_CONFIG_HOME or ~/.config.
 func supportBase(env Env) string {
 	switch runtime.GOOS {
-	case "darwin":
+	case goosDarwin:
 		return filepath.Join(env.Home, "Library", "Application Support")
 	case goosWindows:
 		if a := env.Getenv("APPDATA"); a != "" {

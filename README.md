@@ -127,10 +127,16 @@ klauds doctor                    # router on PATH, real claude found, every host
 |---|---|
 | `zsh`, `bash` | A marked `claude() { klauds-route "$@"; }` block in `.zshrc` / `.bashrc`. A definition written by hand is reported, never edited. |
 | `vscode`, `vscode-insiders`, `cursor`, `windsurf`, `vscodium` | `claudeCode.claudeProcessWrapper` in the default profile's `settings.json`, plus `workbench.settings.applyToAllProfiles` so every profile routes. Comments and formatting are kept; the result is re-parsed and compared with the intended settings before writing. Cursor, Windsurf and VSCodium are untested. |
+| `zed` | `CLAUDE_CODE_EXECUTABLE` in the `env` of `agent_servers.claude-acp` (Claude Agent, over ACP), adding the agent if it isn't there. Each thread routes by its project folder. Needs Claude Code 2.1.327 or newer on PATH: threads run that one, not the copy bundled with the adapter. Tested on macOS only. |
 
 Changed files are backed up to `~/.config/klauds/backups/<timestamp>/integrations/` first.
 In editors, reload the window afterwards; each window routes by its workspace folder, and windows of different
 accounts run at the same time.
+
+Zed's threads are ordinary Claude Code sessions: same transcripts, so they can be resumed from the terminal and back,
+and they count as open sessions of their account. They draw no status line, so klauds gets their tokens from the
+transcript but not their cost, and they don't refresh the plan limits. The adapter itself runs outside the router and
+reads `~/.claude`; only the `claude` it launches is routed.
 
 ### Launch contract
 
