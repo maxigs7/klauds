@@ -308,7 +308,19 @@ button:disabled {
 .new-session {
   display: flex;
   align-items: center;
-  margin-left: -6px;
+  gap: 8px;
+}
+
+.split-button {
+  position: relative;
+  display: flex;
+  border-radius: 6px;
+  background: var(--track);
+}
+
+/* The list opens under the whole button, not under its arrow. */
+.split-button .menu {
+  position: static;
 }
 
 .new-session .menu-list {
@@ -317,8 +329,12 @@ button:disabled {
 }
 
 .chevron {
-  font-size: 11px;
-  padding: 3px 4px;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 3px 8px;
+  border-left: 1px solid var(--track);
+  border-radius: 0 6px 6px 0;
 }
 
 .sheet {

@@ -188,7 +188,7 @@ As built:
 - Panel service: `OpenSession(account, dir)`, `SignIn`, `RunSetup` (terminal); `AuthStatus`, `SignOut`, `Sync`,
   `PinFolder` (native folder picker) return a `Report`; `CopyText`, `OpenFile`. View model adds `sessionFolders`
   (recent folders, then route prefixes, never `*`) and `home`.
-- Panel: a ⋯ menu per card (Sign In / Sign Out…, Auth Status, Sync Shared Config, Pin a Folder…, Copy Email, Open
+- Panel: a ⋯ menu per card (Sign In / Sign Out…, Login Status, Sync Shared Config, Pin a Folder…, Copy Email, Open
   Config Folder, Edit `settings.<acct>.json`), New Session with a folder list, Sync All and Run Setup. Confirmations
   and reports are sheets inside the panel, not native dialogs, which would take the focus and hide it; a short
   "Synced" / "Signed out" notice in the card when an action works.
@@ -280,6 +280,7 @@ Today the panel only pins a folder; the rest is `klauds setup`, the CLI or editi
 2. Add Account… and Make Default (`klauds add`, `klauds default`).
 3. Remove Account… (`klauds remove`): show its `--dry-run` first, ask for `--route-to` when it is the default account,
    and confirm, since it signs the account out and moves its folder to the backups.
+4. A lighter panel: the cards feel crowded (feedback on alpha.2).
 
 ## Testing
 

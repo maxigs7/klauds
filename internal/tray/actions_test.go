@@ -34,7 +34,7 @@ func TestTerminalDarwin(t *testing.T) {
 		t.Errorf("args = %q", l.Args)
 	}
 
-	want := "#!/bin/zsh -l\nrm -f -- \"$0\"\ncd -- '/Users/ana/it'\\''s' || exit 1\n" +
+	want := "#!/bin/zsh -l\nrm -f -- \"$0\"\nprintf '\\033[H\\033[2J\\033[3J'\ncd -- '/Users/ana/it'\\''s' || exit 1\n" +
 		"'/Users/ana/.local/bin/klauds' 'run' 'work'\nexec \"${SHELL:-/bin/sh}\" -l\n"
 	if l.Script != want {
 		t.Errorf("script =\n%s\nwant\n%s", l.Script, want)

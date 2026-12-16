@@ -93,7 +93,11 @@ func Terminal(goos, choice, dir string, argv []string, lookPath func(string) (st
 			choice = macTerminals[0]
 		}
 
-		return Launch{Args: []string{"open", "-a", choice}, Script: "#!/bin/zsh -l\nrm -f -- \"$0\"\n" + unixScript(dir, argv)}, nil
+		// The terminal echoes the path of the temporary script; it is cleared so only the session shows.
+		return Launch{
+			Args:   []string{"open", "-a", choice},
+			Script: "#!/bin/zsh -l\nrm -f -- \"$0\"\nprintf '\\033[H\\033[2J\\033[3J'\n" + unixScript(dir, argv),
+		}, nil
 	case windows:
 		ps := "Set-Location -LiteralPath " + psQuote(dir) + "; & " + psJoin(argv)
 		if wt, err := lookPath("wt.exe"); err == nil && choice != PowerShell {

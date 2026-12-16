@@ -67,7 +67,7 @@ function menuItems(account: Account, identity: string, actions: Actions): MenuIt
   }
 
   items.push(
-    { label: 'Auth Status', onSelect: () => actions.report(name, () => Panel.AuthStatus(name)) },
+    { label: 'Login Status', onSelect: () => actions.report(name, () => Panel.LoginStatus(name)) },
     { label: 'Sync Shared Config', onSelect: () => actions.report(name, () => Panel.Sync(name), 'Synced') },
     { label: 'Pin a Folder…', onSelect: () => actions.report(name, () => Panel.PinFolder(name)) },
     'separator',
@@ -105,16 +105,26 @@ function NewSession({ account, home, actions, shortcut, disabled }: CardProps & 
 
   return (
     <div className="new-session">
-      <button
-        disabled={disabled}
-        onClick={() => open('')}
-        title={`Open claude as ${name} in ${tilde(first, home)}; the arrow lists other folders`}
-      >
-        ＋ New Session
-      </button>
-      {!disabled && <Menu label="▾" title={`Other folders for ${name}`} items={items} className="icon-button chevron" />}
+      <div className="split-button">
+        <button
+          disabled={disabled}
+          onClick={() => open('')}
+          title={`Open claude as ${name} in ${tilde(first, home)}; the arrow lists other folders`}
+        >
+          ＋ New Session
+        </button>
+        {!disabled && <Menu label={<Chevron />} title={`Other folders for ${name}`} items={items} className="chevron" />}
+      </div>
       {!disabled && shortcut && <span className="faint">{shortcut}</span>}
     </div>
+  )
+}
+
+function Chevron() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <path d="M1 1l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
