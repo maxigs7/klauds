@@ -1,6 +1,6 @@
 # Klauds tray app (macOS, Windows, Linux) — plan
 
-Status: A0 to A5 done, first released in 1.0.0-alpha.2 (Windows and Linux manual checks still open). Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
+Status: done (A0 to A6), released in 1.0.0. Windows and Linux panels were not checked by eye. Next: "After 1.0.0" below. Follows [multiplatform.md](multiplatform.md) phase 8. Baseline: klauds 1.0.0-alpha.1 (Go CLI).
 
 ## Goal
 
@@ -30,7 +30,7 @@ Non-goals: new features beyond KlaudsBar (they come after the cutover), plan lim
 - Cut `release/0.2` from `v0.2.2` for bash fixes, if any are needed before 1.0.0. Released from there as 0.2.x.
 - App work goes on short branches off `main` (`feat/app-*`), merged by PR, one phase or less each. No long-lived
   `v1` branch: two lines in parallel mean fixing everything twice (as the panel fix already was).
-- README on `main` says 1.0 is in alpha and how to install it (`KLAUDS_VERSION`), until 1.0.0.
+- From 1.0.0 on, a release from `main` is the latest one.
 
 ## Layout
 
@@ -258,7 +258,7 @@ elsewhere), Choose Folder… for a new session, Setup… always at hand, setup r
 outdated CLI updated at start, and the percentage shown by default. Left out: the right-click menu on a card (the ⋯
 menu has the same actions) and KlaudsBar's saved preferences (terminal, refresh, percentage), which start over.
 
-Cutover, as built on `feat/app-cutover` (to merge once the hands-on checks pass):
+Cutover, as built on `feat/app-cutover`:
 - Names: `Klauds.dmg` holds `Klauds.app` (the Wails app), `Klauds-windows-amd64-setup.exe`; the Linux packages keep theirs.
 - One app in `selfupdate` and the installers, `KLAUDS_APP` (1 installs it). Updates that arrive there:
   - 0.2.x sends `KLAUDS_APP=<its Klauds.app>`: the installer swaps the new app in at that path. KlaudsBar's own Update
@@ -268,9 +268,11 @@ Cutover, as built on `feat/app-cutover` (to merge once the hands-on checks pass)
 - The bundle id changes (`dev.klauds.menubar` to `dev.klauds.app`), so KlaudsBar's login item does not carry over: the
   user turns Launch at login on again.
 - `menubar/` deleted; its logo is `docs/klauds.svg`.
+- Open at login: macOS ties a login item to the signature, and an ad-hoc one is the build's hash, so it refused the next
+  build. The app is signed with a requirement on its identifier, and falls back to a LaunchAgent.
 
-Before 1.0.0: the Features checklist by hand, and KlaudsBar 0.2.2's Update against the real release (a pre-release is
-never "latest", so it can only be tried with `KLAUDS_API_URL` / `KLAUDS_BASE_URL` or at 1.0.0).
+Not checked before 1.0.0: a first install on a Mac without klauds (skipped: few installs expected), the app starting
+after a real login, and KlaudsBar 0.2.2's Update against the published release (only against local builds).
 
 ### After 1.0.0: accounts and folders in the panel
 
