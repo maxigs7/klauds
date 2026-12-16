@@ -52,13 +52,8 @@ Resolution order:
 
 ## Install
 
-> **1.0 is in alpha.** This README describes the Go version (1.0.0-alpha.N, pre-releases). The latest stable
-> release is still 0.2.x (bash, macOS only), and the commands below install it unless you pin the alpha:
-> `curl -fsSL https://github.com/maxigs7/klauds/releases/download/v1.0.0-alpha.2/klauds-install.sh | KLAUDS_VERSION=v1.0.0-alpha.2 bash`,
-> or on Windows `$env:KLAUDS_VERSION = 'v1.0.0-alpha.2'; irm https://github.com/maxigs7/klauds/releases/download/v1.0.0-alpha.2/install.ps1 | iex`.
->
-> The [Klauds app](#klauds-app) replaces the macOS menu bar app of 0.2.x. In 1.0.0-alpha.2 both ship: there the new one is
-> `KlaudsApp.dmg` / `KlaudsApp-windows-amd64-setup.exe`, and its variable below is `KLAUDS_DESKTOP`.
+> **Coming from 0.2.x** (bash, macOS only)? `klauds update` installs this version and keeps your accounts, routes and
+> sign-ins. It also replaces the menu bar app, if you have it, with the [Klauds app](#klauds-app).
 
 A release is a single binary for macOS (universal), Linux and Windows (amd64, arm64); it needs nothing else.
 
