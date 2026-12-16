@@ -220,11 +220,13 @@ button:focus-visible {
 }
 
 .totals {
-  font-size: 12px;
+  align-items: baseline;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .totals-title {
+  flex: none;
   width: 44px;
 }
 
