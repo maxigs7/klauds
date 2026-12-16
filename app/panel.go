@@ -141,7 +141,7 @@ func (p *Panel) setIcon() {
 	peak, show := p.peak, p.settings.ShowPercentage
 	p.mu.Unlock()
 
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS != darwin {
 		p.icon.SetIcon(tray.Icon(peak, tray.Light))
 		p.icon.SetDarkModeIcon(tray.Icon(peak, tray.Dark))
 

@@ -223,7 +223,7 @@ new releases (at start and every 12 hours). **Update** in the panel runs `klauds
 is updated by its package manager.
 
 **Coming from 0.2.x** (macOS): **Update** in the old menu bar app, or `klauds update`, replaces it with this one in the
-same place. Its settings start over: pick the terminal again and turn Launch at login back on.
+same place. Its settings start over: pick the terminal again and turn Open Klauds at login back on.
 
 The app shows what `klauds overview` prints (JSON). Plan limits and activity come from the status line, which has to pass its
 JSON to `klauds record-usage` on every render. Either make `klauds statusline` the status line, wrapping yours if you

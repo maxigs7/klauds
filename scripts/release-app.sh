@@ -30,7 +30,8 @@ case "$os" in
       codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "bin/$app"
     else
       codesign --force --sign - "$cli"
-      codesign --force --sign - "bin/$app"
+      # Ad-hoc, the default requirement is this build's hash, and macOS would refuse the next build's login item.
+      codesign --force --sign - --requirements '=designated => identifier "dev.klauds.app"' "bin/$app"
     fi
     codesign --verify --deep --strict "bin/$app"
 

@@ -19,6 +19,7 @@ import (
 )
 
 const (
+	darwin        = "darwin"
 	repo          = "maxigs7/klauds"
 	updateEvery   = 12 * time.Hour
 	updateTimeout = 15 * time.Second
@@ -77,13 +78,36 @@ func (p *Panel) hasMacApp(name string) bool {
 func (p *Panel) LaunchAtLogin() (bool, error) { return p.app.Autostart.IsEnabled() }
 
 // SetLaunchAtLogin registers or removes the app's start at login (a login item, a Run key, an XDG autostart
-// entry).
+// entry). When macOS refuses the login item, a LaunchAgent does the same; Autostart.IsEnabled sees both.
 func (p *Panel) SetLaunchAtLogin(on bool) error {
-	if on {
-		return p.app.Autostart.Enable()
+	if runtime.GOOS == darwin {
+		// Before Disable, which would unload the agent and quit the app if the agent started it.
+		if err := tray.RemoveLaunchAgent(p.home); err != nil {
+			return err
+		}
 	}
 
-	return p.app.Autostart.Disable()
+	if !on {
+		return p.app.Autostart.Disable()
+	}
+
+	err := p.app.Autostart.Enable()
+	if err == nil || runtime.GOOS != darwin || p.bundled == "" {
+		return err
+	}
+
+	log.Printf("login item: %v (using a LaunchAgent)", err)
+
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return err
+	}
+
+	return tray.AddLaunchAgent(p.home, exe)
 }
 
 // Version is this build's version ("dev" for a dev build).
@@ -148,7 +172,7 @@ func (p *Panel) selfPath() string {
 	}
 
 	switch runtime.GOOS {
-	case "darwin":
+	case darwin:
 		return filepath.Dir(filepath.Dir(filepath.Dir(exe))) // <bundle>.app/Contents/MacOS/klauds-app
 	case "windows":
 		return exe
