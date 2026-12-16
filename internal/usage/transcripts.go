@@ -17,21 +17,27 @@ import (
 
 // Sessions that never draw a status line (Claude Desktop's Code tab, terminals without one) still leave
 // transcripts: projects/<project>/<session>.jsonl, plus <session>/subagents/*.jsonl. They are read incrementally
-// (offsets in state/usage/transcripts.json) and become session records of the account that ran them: the one whose
-// history.jsonl names the session, else the account signed in as the ~/.claude login (Desktop runs there).
+// (offsets in state/usage/transcripts.json) and become session records of the account that ran them: the one signed in
+// as the transcript's session-owner, else the one whose history.jsonl names the session, else, for a transcript
+// without an owner, the account signed in as the ~/.claude login (Desktop runs there).
 // Transcripts carry no cost or line counts; tokens are new input (input + cache creation) and output. They are also
 // the token counts of sessions that have a status line record, whose own numbers are a snapshot of the context.
 
 const transcriptsFile = "transcripts.json"
 
+// transcriptsVersion goes up when transcripts must be read again for something earlier versions did not keep.
+const transcriptsVersion = 2
+
 type transcriptState struct {
-	Files map[string]*transcript `json:"files"`
+	Version int                    `json:"version"`
+	Files   map[string]*transcript `json:"files"`
 }
 
 // transcript is how far one file was read and what it added up to.
 type transcript struct {
 	Offset  int64   `json:"offset"`
 	Session string  `json:"session"`
+	Owner   string  `json:"owner,omitempty"` // accountUuid of the last session-owner line
 	Cwd     string  `json:"cwd,omitempty"`
 	Model   string  `json:"model,omitempty"`
 	Last    float64 `json:"last"`
@@ -128,14 +134,14 @@ func sessionOf(path string) string {
 }
 
 func loadTranscriptState(path string) *transcriptState {
-	st := &transcriptState{Files: map[string]*transcript{}}
+	st := &transcriptState{}
 
 	if b, err := os.ReadFile(path); err == nil { // #nosec G304 -- klauds' own state file
 		_ = json.Unmarshal(b, st)
 	}
 
-	if st.Files == nil {
-		st.Files = map[string]*transcript{}
+	if st.Version != transcriptsVersion || st.Files == nil {
+		return &transcriptState{Version: transcriptsVersion, Files: map[string]*transcript{}}
 	}
 
 	return st
@@ -180,7 +186,24 @@ func readTranscript(st *transcriptState, path string, now float64) {
 		}
 
 		t.Offset += int64(len(line))
+		t.addOwner(line)
 		t.add(line)
+	}
+}
+
+// addOwner keeps the account of a session-owner line, which has no timestamp.
+func (t *transcript) addOwner(line []byte) {
+	if !bytes.Contains(line, []byte(`"session-owner"`)) {
+		return
+	}
+
+	var l struct {
+		Type    string `json:"type"`
+		Account string `json:"accountUuid"`
+	}
+
+	if json.Unmarshal(line, &l) == nil && l.Type == "session-owner" && l.Account != "" {
+		t.Owner = l.Account
 	}
 }
 
@@ -218,17 +241,7 @@ func (t *transcript) add(line []byte) {
 
 // attribute sums the transcripts per session and finds the account that ran each.
 func (b Builder) attribute(accounts []config.Account, st *transcriptState, now float64) map[string]*sessionTotals {
-	owner := map[string]string{}
-
-	for _, a := range accounts {
-		for sid := range historySessions(filepath.Join(b.Paths.ConfigDir(a), "history.jsonl")) {
-			if _, ok := owner[sid]; !ok {
-				owner[sid] = a.Name
-			}
-		}
-	}
-
-	hubOwner := b.hubOwner(accounts)
+	ownerOf := b.ownerLookup(accounts)
 	sessions := map[string]*sessionTotals{}
 
 	for _, path := range sortedKeys(st.Files) {
@@ -245,6 +258,7 @@ func (b Builder) attribute(accounts []config.Account, st *transcriptState, now f
 
 		s.Input += t.Input
 		s.Output += t.Output
+		s.Owner = cmpOr(t.Owner, s.Owner)
 
 		if t.Last >= s.Last {
 			s.Last = t.Last
@@ -257,14 +271,48 @@ func (b Builder) attribute(accounts []config.Account, st *transcriptState, now f
 	}
 
 	for sid, s := range sessions {
-		if name, ok := owner[sid]; ok {
-			s.owner = name
-		} else {
-			s.owner = hubOwner
-		}
+		s.owner = ownerOf(sid, s.Owner)
 	}
 
 	return sessions
+}
+
+// ownerLookup returns a func that names the account that ran a session, given its session-owner's accountUuid ("" if
+// the transcript has none). Accounts can share an Anthropic login: history.jsonl then tells them apart. An owner that
+// matches no account is not the hub's: "".
+func (b Builder) ownerLookup(accounts []config.Account) func(sid, uuid string) string {
+	histories := make([]map[string]bool, len(accounts))
+	uuids := make([]string, len(accounts))
+
+	for i, a := range accounts {
+		histories[i] = historySessions(filepath.Join(b.Paths.ConfigDir(a), "history.jsonl"))
+		uuids[i] = b.loginUUID(a)
+	}
+
+	hubOwner := b.hubOwner(accounts)
+
+	return func(sid, uuid string) string {
+		signedIn, named := "", ""
+
+		for i, a := range accounts {
+			match := uuid != "" && uuids[i] == uuid
+
+			switch {
+			case match && histories[i][sid]:
+				return a.Name
+			case match:
+				signedIn = cmpOr(signedIn, a.Name)
+			case histories[i][sid]:
+				named = cmpOr(named, a.Name)
+			}
+		}
+
+		if name := cmpOr(signedIn, named); name != "" || uuid != "" {
+			return name
+		}
+
+		return hubOwner
+	}
 }
 
 func tokenCount(n int64) json.Number { return json.Number(strconv.FormatInt(n, 10)) }
@@ -355,12 +403,21 @@ func (b Builder) hubOwner(accounts []config.Account) string {
 	}
 
 	for _, a := range accounts {
-		if accountUUID(filepath.Join(a.Dir, ".claude.json")) == hub {
+		if b.loginUUID(a) == hub {
 			return a.Name
 		}
 	}
 
 	return ""
+}
+
+// loginUUID is the Anthropic account a is signed in as; a default account keeps .claude.json next to ~/.claude.
+func (b Builder) loginUUID(a config.Account) string {
+	if a.IsDefault() {
+		return accountUUID(filepath.Join(b.Paths.UserHome, ".claude.json"))
+	}
+
+	return accountUUID(filepath.Join(a.Dir, ".claude.json"))
 }
 
 func accountUUID(path string) string {

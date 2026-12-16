@@ -131,6 +131,90 @@ func TestTranscripts(t *testing.T) {
 	check(build(), "desk", 1, "1", "1")
 }
 
+func TestTranscriptOwner(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	p := config.Paths{Home: filepath.Join(home, "cfg"), UserHome: home}
+	projects := filepath.Join(home, ".claude", "projects", "-p")
+	now := time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)
+
+	login := func(uuid string) string { return `{"oauthAccount":{"accountUuid":"` + uuid + `"}}` }
+
+	// work and twin share a login; hub is the account ~/.claude is signed in as.
+	accts := []config.Account{}
+
+	for _, a := range []struct{ name, uuid, history string }{
+		{"hub", "u1", "resumed"},
+		{"work", "u2", "resumed"},
+		{"twin", "u2", "shared"},
+		{"relogged", "u3", "relogged"},
+	} {
+		dir := filepath.Join(home, a.name)
+		accts = append(accts, config.Account{Name: a.name, Dir: dir})
+		writeFile(t, filepath.Join(dir, ".claude.json"), login(a.uuid))
+		writeFile(t, filepath.Join(dir, "history.jsonl"), `{"sessionId":"`+a.history+`"}`+"\n")
+	}
+
+	writeFile(t, filepath.Join(home, ".claude.json"), login("u1"))
+
+	tests := []struct {
+		sid    string
+		owners []string
+		want   string
+	}{
+		{"owner-only", []string{"u2"}, "work"},
+		{"shared", []string{"u2"}, "twin"},
+		{"resumed", []string{"u1", "u2"}, "work"},
+		{"relogged", []string{"gone"}, "relogged"},
+		{"unknown", []string{"gone"}, ""},
+		{"no-owner", nil, "hub"},
+	}
+
+	for _, tt := range tests {
+		var lines strings.Builder
+		for _, u := range tt.owners {
+			lines.WriteString(`{"type":"session-owner","accountUuid":"` + u + `","sessionId":"` + tt.sid + `"}` + "\n")
+		}
+
+		writeFile(t, filepath.Join(projects, tt.sid+".jsonl"), lines.String()+assistant("m", "2026-12-12T14:00:00Z", 1, 0, 0, 1))
+	}
+
+	// A subagent's transcript has no owner of its own.
+	writeFile(t, filepath.Join(projects, "owner-only", "subagents", "agent-1.jsonl"), assistant("s", "2026-12-12T14:00:00Z", 1, 0, 0, 1))
+
+	b := Builder{Paths: p}
+	statePath := filepath.Join(p.Home, "state", "usage", transcriptsFile)
+
+	check := func() {
+		t.Helper()
+
+		sessions := b.transcriptSessions(accts, epoch(now))
+		for _, tt := range tests {
+			if s := sessions[tt.sid]; s == nil || s.owner != tt.want {
+				t.Errorf("%s: %+v, want owner %q", tt.sid, s, tt.want)
+			}
+		}
+	}
+
+	check()
+	check() // from the saved state
+
+	// State of a version that did not keep owners is dropped, though its offsets are at the end of the files.
+	state, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old := strings.NewReplacer(`"version":2,`, "", `"owner":"u2",`, "", `"owner":"gone",`, "").Replace(string(state))
+	if strings.Contains(old, `"owner"`) || strings.Contains(old, `"version"`) {
+		t.Fatalf("old state still has owners or a version: %s", old)
+	}
+
+	writeFile(t, statePath, old)
+	check()
+}
+
 func TestHubOwner(t *testing.T) {
 	t.Parallel()
 
