@@ -272,6 +272,15 @@ Cutover, as built on `feat/app-cutover` (to merge once the hands-on checks pass)
 Before 1.0.0: the Features checklist by hand, and KlaudsBar 0.2.2's Update against the real release (a pre-release is
 never "latest", so it can only be tried with `KLAUDS_API_URL` / `KLAUDS_BASE_URL` or at 1.0.0).
 
+### After 1.0.0: accounts and folders in the panel
+
+Today the panel only pins a folder; the rest is `klauds setup`, the CLI or editing files. In order:
+1. Folders per account: list its pins and routes, add and remove them. Pins are `.klauds-account` files that nothing
+   indexes, so listing them needs a record of the ones klauds writes; the CLI has no unpin or route command yet.
+2. Add Account… and Make Default (`klauds add`, `klauds default`).
+3. Remove Account… (`klauds remove`): show its `--dry-run` first, ask for `--route-to` when it is the default account,
+   and confirm, since it signs the account out and moves its folder to the backups.
+
 ## Testing
 
 - `internal/core`: unit tests with the existing fixtures; CLI tests unchanged prove the extraction.
