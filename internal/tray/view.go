@@ -117,7 +117,7 @@ func FromUsage(o usage.Overview, home string) Overview {
 	return out
 }
 
-// peak is KlaudsBar's Store.peakUsage: windows that reset since they were seen say nothing about usage now.
+// peak is the highest plan limit in use: windows that reset since they were seen say nothing about usage now.
 func peak(accounts []Account) *float64 {
 	var best *float64
 

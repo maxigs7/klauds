@@ -44,7 +44,7 @@ function App() {
     }
   }, [])
 
-  // The window follows the panel's height, growing and shrinking (KlaudsBar's WindowFitter case).
+  // The window follows the panel's height, growing and shrinking.
   useEffect(() => {
     const el = root.current
     if (!el) return
@@ -120,7 +120,7 @@ function App() {
       return report
     })
 
-  // KlaudsBar's shortcuts: 1-9 open a session, R refreshes, comma opens the settings, Q quits.
+  // Shortcuts: 1-9 open a session, R refreshes, comma opens the settings, Q quits.
   const onShortcut = (event: KeyboardEvent) => {
     if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) return
 

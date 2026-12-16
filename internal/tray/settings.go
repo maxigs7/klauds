@@ -27,7 +27,7 @@ type Settings struct {
 	CheckUpdates bool `json:"checkUpdates"`
 }
 
-// DefaultSettings are KlaudsBar's defaults.
+// DefaultSettings are the settings before the user changes any.
 func DefaultSettings() Settings {
 	return Settings{RefreshSeconds: defaultRefresh, ShowPercentage: true, CheckUpdates: true}
 }

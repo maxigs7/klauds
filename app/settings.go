@@ -19,6 +19,7 @@ import (
 )
 
 const (
+	darwin        = "darwin"
 	repo          = "maxigs7/klauds"
 	updateEvery   = 12 * time.Hour
 	updateTimeout = 15 * time.Second
@@ -77,13 +78,36 @@ func (p *Panel) hasMacApp(name string) bool {
 func (p *Panel) LaunchAtLogin() (bool, error) { return p.app.Autostart.IsEnabled() }
 
 // SetLaunchAtLogin registers or removes the app's start at login (a login item, a Run key, an XDG autostart
-// entry).
+// entry). When macOS refuses the login item, a LaunchAgent does the same; Autostart.IsEnabled sees both.
 func (p *Panel) SetLaunchAtLogin(on bool) error {
-	if on {
-		return p.app.Autostart.Enable()
+	if runtime.GOOS == darwin {
+		// Before Disable, which would unload the agent and quit the app if the agent started it.
+		if err := tray.RemoveLaunchAgent(p.home); err != nil {
+			return err
+		}
 	}
 
-	return p.app.Autostart.Disable()
+	if !on {
+		return p.app.Autostart.Disable()
+	}
+
+	err := p.app.Autostart.Enable()
+	if err == nil || runtime.GOOS != darwin || p.bundled == "" {
+		return err
+	}
+
+	log.Printf("login item: %v (using a LaunchAgent)", err)
+
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return err
+	}
+
+	return tray.AddLaunchAgent(p.home, exe)
 }
 
 // Version is this build's version ("dev" for a dev build).
@@ -99,8 +123,8 @@ func (p *Panel) CheckForUpdate() tray.UpdateInfo {
 	return *p.update
 }
 
-// Update runs `klauds update`. The release installer replaces the CLI (and KlaudsBar if it is installed) and, when
-// this is a packaged app it can replace (a macOS bundle, the Windows install), this app too: then it
+// Update runs `klauds update`. The release installer replaces the CLI and, when this is a
+// packaged app it can replace (a macOS bundle, the Windows install), this app too: then it
 // quits the app and starts the new one, so the installer runs detached and logs to a file. A deb / rpm install is
 // updated by its package manager.
 func (p *Panel) Update() tray.Report {
@@ -115,7 +139,7 @@ func (p *Panel) Update() tray.Report {
 
 	env := []string{"KLAUDS_APP_RELAUNCH=0"}
 	if self := p.selfPath(); self != "" {
-		env = []string{"KLAUDS_APP_RELAUNCH=1", "KLAUDS_DESKTOP=" + self}
+		env = []string{"KLAUDS_APP_RELAUNCH=1", "KLAUDS_APP=" + self}
 	}
 
 	logFile, err := os.CreateTemp("", "klauds-update-*.log")
@@ -148,7 +172,7 @@ func (p *Panel) selfPath() string {
 	}
 
 	switch runtime.GOOS {
-	case "darwin":
+	case darwin:
 		return filepath.Dir(filepath.Dir(filepath.Dir(exe))) // <bundle>.app/Contents/MacOS/klauds-app
 	case "windows":
 		return exe
@@ -183,7 +207,7 @@ func (p *Panel) InstallCLI() tray.Report {
 	return tray.NewReport(title, text, err)
 }
 
-// refreshCLI brings an installed klauds older than the app's up to date at start, as KlaudsBar does; a missing one
+// refreshCLI brings an installed klauds older than the app's up to date at start; a missing one
 // is the user's to install from the panel.
 func (p *Panel) refreshCLI() {
 	if tray.CLIState(p.bundled, p.managed, p.cli) != tray.CLIOutdated {

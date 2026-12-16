@@ -4,7 +4,7 @@
 #   curl -fsSL https://github.com/maxigs7/klauds/releases/latest/download/klauds-install.sh | bash
 #
 # Downloads klauds_<os>_<arch>.tar.gz, checks it against SHA256SUMS, puts the binary in the install folder
-# (macOS: ~/Library/Application Support/Klauds/klauds, the folder the menu bar app also manages; Linux:
+# (macOS: ~/Library/Application Support/Klauds/klauds, the folder the Klauds app also manages; Linux:
 # ${XDG_DATA_HOME:-~/.local/share}/klauds), links klauds and klauds-route into ~/.local/bin and starts
 # `klauds setup`. Re-running it updates in place. A klauds that resolves elsewhere (a git checkout) is left alone
 # unless KLAUDS_FORCE=1.
@@ -12,11 +12,10 @@
 # Env: KLAUDS_VERSION (tag, default latest), KLAUDS_REPO (default maxigs7/klauds),
 #      KLAUDS_BASE_URL (download folder, overrides both; e.g. file:///path/to/dist for testing),
 #      KLAUDS_INSTALL_DIR, KLAUDS_BIN_DIR (default ~/.local/bin), KLAUDS_NO_SETUP=1 (skip the wizard),
-#      KLAUDS_FORCE=1, KLAUDS_APP (macOS: a Klauds.app to replace with the release's Klauds.dmg; `klauds update`
-#      sets it), KLAUDS_APP_RELAUNCH=0 (leave a running app alone; the app sets it when it updates itself),
-#      KLAUDS_DESKTOP (macOS: the Klauds app, which replaces the menu bar app at the end of the alpha, from
-#      KlaudsApp.dmg; 1 means /Applications, else ~/Applications; `klauds update` sets it to the installed one. On
-#      Linux install the release's .deb or .rpm instead).
+#      KLAUDS_FORCE=1, KLAUDS_APP (macOS: the Klauds app to install or replace from Klauds.dmg; 1 means Klauds.app in
+#      /Applications, else ~/Applications; `klauds update` sets it to the installed one. On Linux install the
+#      release's .deb or .rpm instead), KLAUDS_APP_RELAUNCH=0 (leave a running app alone; the app of 0.2.x sets it and
+#      restarts itself). KLAUDS_DESKTOP is KLAUDS_APP as the 1.0.0 alphas send it.
 set -eu
 
 REPO="${KLAUDS_REPO:-maxigs7/klauds}"
@@ -45,12 +44,19 @@ case "$(uname -s)" in
     ;;
   *) die "this installer is for macOS and Linux; on Windows run install.ps1" ;;
 esac
-[ -z "${KLAUDS_APP:-}" ] || [ "$os" = darwin ] || die "KLAUDS_APP: the menu bar app is macOS only"
 BIN_DIR="${KLAUDS_BIN_DIR:-$HOME/.local/bin}"
-DESKTOP="${KLAUDS_DESKTOP:-}"
-[ -z "$DESKTOP" ] || [ "$os" = darwin ] || die "KLAUDS_DESKTOP: on Linux install the release's .deb or .rpm"
-if [ "$DESKTOP" = 1 ]; then
-  if [ -w /Applications ]; then DESKTOP="/Applications/Klauds (new).app"; else DESKTOP="$HOME/Applications/Klauds (new).app"; fi
+APP="${KLAUDS_APP:-${KLAUDS_DESKTOP:-}}"
+[ -z "$APP" ] || [ "$os" = darwin ] || die "KLAUDS_APP: on Linux install the release's .deb or .rpm"
+if [ "$APP" = 1 ]; then
+  if [ -w /Applications ]; then APP="/Applications/Klauds.app"; else APP="$HOME/Applications/Klauds.app"; fi
+fi
+# The 1.0.0 alphas installed the app as "Klauds (new).app", beside the Klauds.app of 0.2.x: this one replaces both.
+ALPHA=""
+if [ -n "$APP" ]; then
+  for a in "${KLAUDS_DESKTOP:-}" "$(dirname "$APP")/Klauds (new).app"; do
+    if [ "$(basename "$a")" = "Klauds (new).app" ] && [ -d "$a" ]; then ALPHA="$a"; break; fi
+  done
+  [ "$(basename "$APP")" != "Klauds (new).app" ] || APP="$(dirname "$APP")/Klauds.app"
 fi
 ARCHIVE="klauds_${os}_${arch}.tar.gz"
 
@@ -83,31 +89,18 @@ fetch() {
   [ -n "$want" ] && [ "$want" = "$got" ] || die "checksum mismatch for $1 (expected ${want:-none}, got $got)"
 }
 
-# Swaps the app in only after the download checks out; a running KlaudsBar keeps the old copy until it restarts.
-# Fetched with curl, the app carries no quarantine flag, so Gatekeeper lets an ad-hoc build open.
-if [ -n "${KLAUDS_APP:-}" ]; then
+# The app is unpacked next to its place once the download checks out, and swapped in after the CLI; a running one keeps
+# the old copy until it restarts. Fetched with curl, it carries no quarantine flag, so Gatekeeper lets an ad-hoc build
+# open.
+if [ -n "$APP" ]; then
   fetch Klauds.dmg
   mnt="$tmp/mnt"
   mkdir "$mnt"
   hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$tmp/Klauds.dmg"
   [ -d "$mnt/Klauds.app" ] || die "Klauds.dmg holds no Klauds.app"
-  rm -rf "$KLAUDS_APP.new"
-  ditto "$mnt/Klauds.app" "$KLAUDS_APP.new"
-  hdiutil detach -quiet "$mnt"
-  mnt=""
-fi
-
-# The Klauds app: unpacked next to its place now, swapped in after the CLI.
-if [ -n "$DESKTOP" ]; then
-  fetch KlaudsApp.dmg
-  mnt="$tmp/mnt"
-  mkdir "$mnt"
-  hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$tmp/KlaudsApp.dmg"
-  src="$(find "$mnt" -maxdepth 1 -name '*.app' -print -quit)"
-  [ -n "$src" ] || die "KlaudsApp.dmg holds no app"
-  mkdir -p "$(dirname "$DESKTOP")"
-  rm -rf "$DESKTOP.new"
-  ditto "$src" "$DESKTOP.new"
+  mkdir -p "$(dirname "$APP")"
+  rm -rf "$APP.new"
+  ditto "$mnt/Klauds.app" "$APP.new"
   hdiutil detach -quiet "$mnt"
   mnt=""
 fi
@@ -141,34 +134,30 @@ for f in klauds klauds-route; do
 done
 say "linked klauds and klauds-route in $BIN_DIR"
 
-if [ -n "${KLAUDS_APP:-}" ]; then
+if [ -n "$APP" ]; then
   relaunch=0
-  if [ "${KLAUDS_APP_RELAUNCH:-1}" = 1 ] && pgrep -x KlaudsBar >/dev/null; then
-    relaunch=1
-    pkill -x KlaudsBar || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x KlaudsBar >/dev/null || break; sleep 0.3; done
+  if [ "${KLAUDS_APP_RELAUNCH:-1}" = 1 ]; then
+    for name in klauds-app KlaudsBar; do # KlaudsBar: the app of 0.2.x
+      pgrep -x "$name" >/dev/null || continue
+      relaunch=1
+      pkill -x "$name" || true
+      for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x "$name" >/dev/null || break; sleep 0.3; done
+    done
+  elif [ -n "$ALPHA" ]; then
+    # Left running, the alpha would answer for the new app: only one instance runs.
+    ps -axo pid=,comm= | awk -v p="$ALPHA/Contents/MacOS/" 'index($0, p) {print $1}' |
+      while read -r pid; do kill "$pid" || true; done
   fi
-  rm -rf "$KLAUDS_APP.old"
-  [ ! -e "$KLAUDS_APP" ] || mv "$KLAUDS_APP" "$KLAUDS_APP.old"
-  mv "$KLAUDS_APP.new" "$KLAUDS_APP"
-  rm -rf "$KLAUDS_APP.old"
-  say "installed Klauds.app $(/usr/bin/defaults read "$KLAUDS_APP/Contents/Info" CFBundleShortVersionString) in $KLAUDS_APP"
-  [ "$relaunch" = 0 ] || open "$KLAUDS_APP"
-fi
-
-if [ -n "$DESKTOP" ]; then
-  relaunch=0
-  if [ "${KLAUDS_APP_RELAUNCH:-1}" = 1 ] && pgrep -x klauds-app >/dev/null; then
-    relaunch=1
-    pkill -x klauds-app || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x klauds-app >/dev/null || break; sleep 0.3; done
+  rm -rf "$APP.old"
+  [ ! -e "$APP" ] || mv "$APP" "$APP.old"
+  mv "$APP.new" "$APP"
+  rm -rf "$APP.old"
+  say "installed the Klauds app $(/usr/bin/defaults read "$APP/Contents/Info" CFBundleShortVersionString) in $APP"
+  if [ -n "$ALPHA" ]; then
+    rm -rf "$ALPHA"
+    say "it replaces $ALPHA"
   fi
-  rm -rf "$DESKTOP.old"
-  [ ! -e "$DESKTOP" ] || mv "$DESKTOP" "$DESKTOP.old"
-  mv "$DESKTOP.new" "$DESKTOP"
-  rm -rf "$DESKTOP.old"
-  say "installed the Klauds app in $DESKTOP"
-  [ "$relaunch" = 0 ] || open "$DESKTOP"
+  [ "$relaunch" = 0 ] || open "$APP"
 fi
 
 # Under `curl | bash` stdin is the script itself: the wizard reads the terminal directly.

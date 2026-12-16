@@ -61,17 +61,21 @@ func (p *Panel) SignIn(account string) error { return p.terminal(p.home, "login"
 // RunSetup runs `klauds setup` in a terminal; it asks before each change.
 func (p *Panel) RunSetup() error { return p.terminal(p.home, "setup") }
 
-// AuthStatus is `claude auth status` under account.
-func (p *Panel) AuthStatus(account string) tray.Report {
-	return p.claude(account+" auth status", account, "auth", "status")
+// LoginStatus says who is signed in under account and until when (`claude auth status`).
+func (p *Panel) LoginStatus(account string) tray.Report {
+	title := account + " login"
+
+	out, err := p.runClaude(account, "auth", "status")
+
+	return tray.NewLoginReport(title, out, err, time.Now())
 }
 
 // SignOut is `claude auth logout` under account; the panel asks first.
 func (p *Panel) SignOut(account string) tray.Report {
-	r := p.claude("Sign out "+account, account, "auth", "logout")
+	out, err := p.runClaude(account, "auth", "logout")
 	go p.refresh()
 
-	return r
+	return tray.NewReport("Sign out "+account, out, err)
 }
 
 // Sync copies the shared config into account, or into every account when account is "".
@@ -127,15 +131,16 @@ func (p *Panel) CopyText(text string) bool { return p.app.Clipboard.SetText(text
 // OpenFile opens a file (an account's settings override) with its default app.
 func (p *Panel) OpenFile(path string) error { return p.app.Browser.OpenFile(path) }
 
-func (p *Panel) claude(title, account string, args ...string) tray.Report {
+// runClaude runs claude under account and returns its output.
+func (p *Panel) runClaude(account string, args ...string) (string, error) {
 	_, acct, err := p.core.Account(account)
 	if err != nil {
-		return tray.NewReport(title, "", err)
+		return "", err
 	}
 
 	c, err := p.core.Claude(acct, args...)
 	if err != nil {
-		return tray.NewReport(title, "", err)
+		return "", err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout)
@@ -145,7 +150,7 @@ func (p *Panel) claude(title, account string, args ...string) tray.Report {
 	cmd.Env, cmd.Dir = c.Env, p.home
 	out, err := cmd.CombinedOutput()
 
-	return tray.NewReport(title, string(out), err)
+	return string(out), err
 }
 
 // terminal opens a terminal running the klauds CLI with args in dir.

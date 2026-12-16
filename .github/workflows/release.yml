@@ -1,6 +1,6 @@
 # Push a tag that matches VERSION (git tag v0.3.0 && git push origin v0.3.0) to publish a release: the Go binary
-# for each OS (GoReleaser archives), Klauds.dmg (KlaudsBar), the Klauds app's packages, klauds-install.sh,
-# install.ps1 and SHA256SUMS (see scripts/release.sh). The app's Windows and Linux packages are built on their
+# for each OS (GoReleaser archives), the Klauds app's packages (Klauds.dmg, ...), klauds-install.sh, install.ps1
+# and SHA256SUMS (see scripts/release.sh). The app's Windows and Linux packages are built on their
 # runners (scripts/release-app.sh); the macOS job builds the rest and publishes, so one SHA256SUMS covers all assets.
 #
 # Optional Developer ID signing + notarization (otherwise the app is ad-hoc signed). Repository secrets:

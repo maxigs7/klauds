@@ -9,6 +9,10 @@ on:
       - "internal/**"
       - go.mod
       - go.sum
+      - VERSION
+      - scripts/install.ps1
+      - scripts/release-app.sh
+      - scripts/test-app-windows.*
       - .github/workflows/app.yml
   pull_request:
     paths: *paths
@@ -80,3 +84,10 @@ jobs:
           name: klauds-app-${{ runner.os }}
           path: ${{ matrix.artifacts }}
           if-no-files-found: error
+      - name: install and update the app
+        if: runner.os == 'Windows'
+        working-directory: .
+        timeout-minutes: 20
+        run: |
+          export PATH="$PATH:/c/Program Files (x86)/NSIS"
+          scripts/test-app-windows.sh
