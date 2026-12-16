@@ -199,8 +199,15 @@ release page:
 | Windows (amd64) | `Klauds-windows-amd64-setup.exe`: installs for your user, without admin rights |
 | Linux (amd64) | `klauds-app_amd64.deb` or `klauds-app_x86_64.rpm` |
 
-or add `KLAUDS_APP=1` to the installers' environment (macOS, Windows). It carries the klauds CLI and offers to install it
-on first run.
+The packages are not signed by an identified developer yet, so the first time you open a downloaded one:
+
+- **macOS** blocks the app: open it once, then allow it in System Settings > Privacy & Security > **Open Anyway**.
+- **Windows** SmartScreen warns about the setup: **More info** > **Run anyway**.
+
+The release's `SHA256SUMS` has the checksum of each one. On macOS and Windows you can also add `KLAUDS_APP=1` to the
+installers' environment.
+
+The app carries the klauds CLI and offers to install it on first run.
 
 The tray icon shows the highest plan usage across accounts. The panel has one card per account with:
 
@@ -284,7 +291,8 @@ Without a tag, `scripts/release.sh` builds a GoReleaser snapshot. Without signin
 notes say so; the secrets for Developer ID signing and notarization are listed at the top of the workflow.
 A local `KLAUDS_BASE_URL=file://$PWD/dist bash dist/klauds-install.sh` tests the installer against a build (add
 `HOME=<scratch>` to keep it off your own setup); `make integration` installs, reinstalls and updates a local release
-with this OS's installer.
+with this OS's installer. On Windows, CI also installs the app and updates it while it is open
+(`scripts/test-app-windows.sh`).
 
 ## Shared config
 

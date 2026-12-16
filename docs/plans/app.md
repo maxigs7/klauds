@@ -293,6 +293,7 @@ Today the panel only pins a folder; the rest is `klauds setup`, the CLI or editi
 ## Open questions
 
 - Linux: if the tray click is not delivered, is a menu item "Show Klauds" enough, or is a normal window better?
-- Windows code signing: none for the alpha (decided in A5: SmartScreen warns); a certificate before 1.0.0?
+- Code signing: 1.0.0 ships unsigned on macOS and Windows (decided); the README says how to open it. Revisit if more
+  people use it.
 - Does the app need the CLI on `PATH` at all on Windows, or only `klauds-route` for the shims?
 - Minimum OS versions (KlaudsBar required macOS 14).
