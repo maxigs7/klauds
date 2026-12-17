@@ -256,7 +256,8 @@ pinned folders it leaves behind and, for its routes, which account gets them.
 pins and unpins folders, adds and removes routes, changes the default account, and marks the ones that name an account that no longer exists. Pins are
 found as in `klauds route list`.
 
-Settings (gear, in the main window): terminal, refresh interval, the percentage next to the icon (macOS), launch at
+Settings (gear, in the main window): terminal, refresh interval, the percentage next to the icon (macOS), a
+notification when an account reaches 80% of a limit (off by default; once per 5-hour window and per week), launch at
 login and the check for new releases (at start and every 12 hours). **Update** in the panel runs `klauds update`; a deb
 / rpm install of the app is updated by its package manager.
 

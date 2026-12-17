@@ -16,10 +16,11 @@ import (
 // saveBoundsAfter is how long the window stays still before its place is saved.
 const saveBoundsAfter = 500 * time.Millisecond
 
-// The views of the main window the Go side opens, as the frontend names them; an account's is "account:<name>".
+// The views of the main window the Go side opens, as the frontend names them.
 const (
 	viewOverview = "overview"
 	viewSettings = "settings"
+	viewAccount  = "account:" // and its name
 )
 
 // mainWindow is the app's regular window: built when first opened, then hidden and shown.
