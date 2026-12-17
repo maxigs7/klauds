@@ -20,9 +20,12 @@ func TestFromDetail(t *testing.T) {
 			{PID: 7, Cwd: "/src/api", Status: "busy", Entrypoint: "cli", StartedAt: at.UnixMilli()},
 			{PID: 8, Entrypoint: "claude-desktop"},
 		},
-		Recent: []usage.RecentSession{
-			{ID: "a", Cwd: "/src/web", Model: "claude-opus-5-5", UpdatedAt: at, InputTokens: 100, OutputTokens: 20},
-			{ID: "b"},
+		Recent: []core.RecentSession{
+			{RecentSession: usage.RecentSession{
+				ID: "a", Cwd: "/src/web", Model: "claude-opus-5-5", UpdatedAt: at, InputTokens: 100, OutputTokens: 20,
+			}},
+			{RecentSession: usage.RecentSession{ID: "b"}, NoFolder: true},
+			{RecentSession: usage.RecentSession{ID: "c"}, NoFolder: true, NoTranscript: true},
 		},
 	})
 
@@ -38,6 +41,12 @@ func TestFromDetail(t *testing.T) {
 
 	if r := d.Recent[0]; r.Tokens != 120 || r.Model != "Opus 5.5" {
 		t.Errorf("recent = %+v", r)
+	}
+
+	for i, want := range []string{"", "Folder no longer exists", "Conversation no longer saved"} {
+		if got := d.Recent[i].NoResume; got != want {
+			t.Errorf("recent %d: no resume = %q, want %q", i, got, want)
+		}
 	}
 
 	if empty := FromDetail(core.AccountDetail{}); empty.Open == nil || empty.Recent == nil {

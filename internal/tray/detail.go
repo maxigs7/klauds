@@ -32,6 +32,8 @@ type RecentSession struct {
 	Model  string `json:"model"`
 	At     string `json:"at"`
 	Tokens int64  `json:"tokens"`
+	// NoResume is why it cannot be resumed, "" when it can.
+	NoResume string `json:"noResume"`
 }
 
 // FromDetail converts the detail core reads into the window's.
@@ -52,11 +54,22 @@ func FromDetail(d core.AccountDetail) AccountDetail {
 	for _, r := range d.Recent {
 		out.Recent = append(out.Recent, RecentSession{
 			ID: r.ID, Dir: r.Cwd, Model: modelLabel(r.Model), At: r.UpdatedAt.Format(time.RFC3339),
-			Tokens: r.InputTokens + r.OutputTokens,
+			Tokens: r.InputTokens + r.OutputTokens, NoResume: noResume(r),
 		})
 	}
 
 	return out
+}
+
+func noResume(r core.RecentSession) string {
+	switch {
+	case r.NoTranscript:
+		return "Conversation no longer saved"
+	case r.NoFolder:
+		return "Folder no longer exists"
+	default:
+		return ""
+	}
 }
 
 func appLabel(entrypoint string) string {
