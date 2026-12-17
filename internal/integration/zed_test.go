@@ -104,7 +104,8 @@ func TestZed(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if got, want := read(), strings.Replace(tt.after, "ROUTER", h.env.Router, 1); got != want {
+			router := strings.ReplaceAll(h.env.Router, `\`, `\\`) // as JSON
+			if got, want := read(), strings.Replace(tt.after, "ROUTER", router, 1); got != want {
 				t.Errorf("applied:\n%s\nwant:\n%s", got, want)
 			}
 
