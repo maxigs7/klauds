@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1, U2 and U3 done; U4 next. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1, U2 and U3 done; U4 CLI and core done, its view next. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -157,6 +157,14 @@ As built:
 ### U4. Folders
 CLI and core first, then the view: `klauds unpin`, `klauds route add|remove|list`, and a record of the pins klauds writes.
 Pins made before it, or by hand, are found only in recent folders; the view says so.
+
+As built (CLI and core):
+- The record is `state/pins` in the config home, one folder per line. The marker still names the account: a recorded
+  folder without one is not listed, and `unpin` forgets it.
+- `core.Folders` gives the routes and the known pins: the recorded ones, and markers in or above the folders of the
+  sessions of the last 30 days. `core.Which` answers "Which account runs here?", `KLAUDS_ACCOUNT` aside.
+- `route add` replaces the folder's route and says when a pin still wins. The `*` route stays with `klauds default`.
+- Folders with spaces are quoted in `routes`. `remove` and `setup` did not read those quotes; now they do.
 
 ### U5. Accounts
 Add Account… (name, then sync, then sign in through the terminal), Make Default, Remove Account… (shows the dry run, asks

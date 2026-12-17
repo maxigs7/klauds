@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/ojson"
 )
 
@@ -27,7 +28,7 @@ func rows(path string) []row {
 	var out []row
 
 	for line := range strings.Lines(string(b)) {
-		if f := strings.Fields(line); len(f) >= 2 && !strings.HasPrefix(f[0], "#") {
+		if f := config.Fields(line); len(f) >= 2 && !strings.HasPrefix(f[0], "#") {
 			out = append(out, row{f[0], f[1]})
 		}
 	}

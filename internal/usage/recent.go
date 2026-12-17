@@ -41,3 +41,23 @@ func (b Builder) Recent(accounts []config.Account, account string) []RecentSessi
 
 	return out
 }
+
+// Folders are the distinct folders of the sessions of the last 30 days, of every account and past login.
+func (b Builder) Folders(accounts []config.Account) []string {
+	byAccount, _ := b.records(accounts, epoch(b.Now()))
+	seen := map[string]bool{}
+
+	var out []string
+
+	for _, records := range byAccount {
+		for _, r := range records {
+			if cwd, ok := r.fields["cwd"].(string); ok && cwd != "" && !seen[cwd] {
+				seen[cwd] = true
+
+				out = append(out, cwd)
+			}
+		}
+	}
+
+	return out
+}

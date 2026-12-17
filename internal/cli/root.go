@@ -28,6 +28,8 @@ func NewRootCmd(app *App) *cobra.Command {
 		newAddCmd(app),
 		newDefaultCmd(app),
 		newPinCmd(app),
+		newUnpinCmd(app),
+		newRouteCmd(app),
 		newOwnersCmd(app),
 		newOverviewCmd(app),
 		newUsageCmd(app),
