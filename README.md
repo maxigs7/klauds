@@ -226,18 +226,21 @@ installers' environment.
 
 The app carries the klauds CLI and offers to install it on first run.
 
-The tray icon shows the highest plan usage across accounts. The panel has one card per account with:
+The tray icon shows the session (5h) usage of the account that has used the most; a setting switches it to the weekly
+limit or the highest of both. The panel has one card per account with:
 
 - email, organization and the number of open Claude sessions
 - session (5h) and weekly limit bars, with time to reset
-- today / 7-day activity: sessions, tokens, API-equivalent cost, lines changed
-- **New Session** (⌘1-9, Ctrl elsewhere): opens `claude` as that account in a terminal, in a recent folder, a route
+- **＋ New** (⌘1-9, Ctrl elsewhere): opens `claude` as that account in a terminal, in a recent folder, a route
   folder or one you pick
 - a menu for sign in / out, login status, sync, pin a folder, copy email, open the config folder or `settings.<account>.json`
 
-Settings (gear): terminal, refresh interval, the percentage next to the icon (macOS), launch at login and the check for
-new releases (at start and every 12 hours). **Update** in the panel runs `klauds update`; a deb / rpm install of the app
-is updated by its package manager.
+**Open Klauds** opens the main window. Its Overview compares the accounts in a table: limits, open sessions, and today /
+7-day activity (API-equivalent cost, tokens, sessions), with totals. Past logins that still have sessions are listed too.
+
+Settings (gear, in the main window): terminal, refresh interval, the percentage next to the icon (macOS), launch at
+login and the check for new releases (at start and every 12 hours). **Update** in the panel runs `klauds update`; a deb
+/ rpm install of the app is updated by its package manager.
 
 **Coming from 0.2.x** (macOS): **Update** in the old menu bar app, or `klauds update`, replaces it with this one in the
 same place. Its settings start over: pick the terminal again and turn Open Klauds at login back on.

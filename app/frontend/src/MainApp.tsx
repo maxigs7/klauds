@@ -1,14 +1,27 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Window } from '@wailsio/runtime'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Events, Window } from '@wailsio/runtime'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
+import { OverviewView } from './OverviewView'
 import { shortcutKey } from './platform'
 import { SettingsView } from './SettingsView'
 import { SheetView } from './Sheet'
 import { useKlauds } from './useKlauds'
 
+// As in app/window.go.
+const VIEWS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'settings', label: 'Settings' },
+] as const
+
+type View = (typeof VIEWS)[number]['id']
+
+export const viewOf = (name: string): View => VIEWS.find((v) => v.id === name)?.id ?? 'overview'
+
 /** The main window: a sidebar and the view it selects. */
-export function MainApp() {
-  const { snapshot, refresh, actions, sheet, closeSheet, selfUpdates, installCLI } = useKlauds()
+export function MainApp({ initial }: { initial: View }) {
+  const klauds = useKlauds()
+  const { snapshot, refresh, actions, sheet, closeSheet, selfUpdates, installCLI } = klauds
+  const [view, setView] = useState(initial)
   const page = useRef<HTMLDivElement>(null)
   const covered = sheet !== null
 
@@ -16,6 +29,9 @@ export function MainApp() {
   useLayoutEffect(() => {
     if (page.current) page.current.inert = covered
   }, [covered])
+
+  // The panel and the menus open the window on a given view.
+  useEffect(() => Events.On('view', (event) => setView(viewOf(event.data))), [])
 
   // Escape only closes a sheet; W closes the window, which keeps its state.
   const onKeyDown = (event: KeyboardEvent) => {
@@ -37,10 +53,18 @@ export function MainApp() {
     <div className="window">
       <div className="window-page" ref={page}>
         <nav className="sidebar" aria-label="Klauds">
-          <button aria-current="page">Settings</button>
+          {VIEWS.map(({ id, label }) => (
+            <button key={id} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
+              {label}
+            </button>
+          ))}
         </nav>
-        <main className="view">
-          <SettingsView snapshot={snapshot} actions={actions} selfUpdates={selfUpdates} installCLI={installCLI} />
+        <main className="view" key={view}>
+          {view === 'overview' ? (
+            <OverviewView {...klauds} />
+          ) : (
+            <SettingsView snapshot={snapshot} actions={actions} selfUpdates={selfUpdates} installCLI={installCLI} />
+          )}
         </main>
       </div>
       {sheet && (

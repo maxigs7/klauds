@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"net/url"
 	"runtime"
 	"sync"
 	"time"
@@ -15,6 +16,12 @@ import (
 // saveBoundsAfter is how long the window stays still before its place is saved.
 const saveBoundsAfter = 500 * time.Millisecond
 
+// The views of the main window, as the frontend names them.
+const (
+	viewOverview = "overview"
+	viewSettings = "settings"
+)
+
 // mainWindow is the app's regular window: built when first opened, then hidden and shown.
 type mainWindow struct {
 	mu     sync.Mutex // held while it opens or leaves the Dock, so a quick reopen ends with both in place
@@ -25,8 +32,8 @@ type mainWindow struct {
 	save   *time.Timer
 }
 
-// OpenWindow shows the main window, with its Dock icon on macOS, and closes the panel.
-func (p *Panel) OpenWindow() {
+// OpenWindow shows the main window on view ("" for the one it had), with its Dock icon on macOS, and closes the panel.
+func (p *Panel) OpenWindow(view string) {
 	p.window.Hide()
 
 	m := &p.main
@@ -38,7 +45,9 @@ func (p *Panel) OpenWindow() {
 	showDockIcon()
 
 	if m.window == nil {
-		m.window = p.newMainWindow()
+		m.window = p.newMainWindow(view)
+	} else if view != "" {
+		p.app.Event.Emit(viewEvent, view)
 	}
 
 	m.window.UnMinimise()
@@ -46,8 +55,12 @@ func (p *Panel) OpenWindow() {
 	m.window.Focus()
 }
 
-func (p *Panel) newMainWindow() *application.WebviewWindow {
+func (p *Panel) newMainWindow(view string) *application.WebviewWindow {
 	m := &p.main
+
+	if view == "" {
+		view = viewOverview
+	}
 
 	saved, err := tray.LoadWindow(m.file)
 	if err != nil {
@@ -80,7 +93,7 @@ func (p *Panel) newMainWindow() *application.WebviewWindow {
 		BackgroundColour: background,
 		// Hiding a full-screen window leaves its empty space behind.
 		Mac: application.MacWindow{CollectionBehavior: application.MacWindowCollectionBehaviorFullScreenNone},
-		URL: "/?view=main",
+		URL: "/?view=" + url.QueryEscape(view),
 	})
 
 	if placed {
@@ -142,7 +155,7 @@ func (p *Panel) reopen() {
 	p.main.mu.Unlock()
 
 	if minimised {
-		p.OpenWindow()
+		p.OpenWindow("")
 	} else {
 		p.show()
 	}
@@ -155,7 +168,7 @@ func (p *Panel) appMenu() *application.Menu {
 	klauds := menu.AddSubmenu("Klauds")
 	klauds.AddRole(application.About)
 	klauds.AddSeparator()
-	klauds.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(*application.Context) { p.OpenWindow() })
+	klauds.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(*application.Context) { p.OpenWindow(viewSettings) })
 	klauds.AddSeparator()
 	klauds.AddRole(application.Hide)
 	klauds.AddRole(application.HideOthers)

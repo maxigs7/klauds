@@ -81,6 +81,52 @@ func TestFromUsage(t *testing.T) {
 	}
 }
 
+func TestFromUsageTotals(t *testing.T) {
+	t.Parallel()
+
+	used := func(today, week int) usage.Activity {
+		of := func(n int) usage.Totals {
+			return usage.Totals{
+				Sessions: n, CostUSD: usage.Num{F: float64(n) / 2, Float: true},
+				InputTokens: usage.Num{F: float64(n) * 100}, OutputTokens: usage.Num{F: float64(n) * 10},
+				LinesAdded: usage.Num{F: float64(n) * 3}, LinesRemoved: usage.Num{F: float64(n)},
+			}
+		}
+
+		return usage.Activity{Today: of(today), Week: of(week)}
+	}
+
+	o := FromUsage(usage.Overview{
+		Accounts: []usage.AccountState{
+			{Name: "work", Sessions: new(2), Activity: used(1, 4)},
+			{Name: "home", Activity: used(0, 2)}, // ~/.claude: its open sessions are not counted
+			{Name: "idle", Sessions: new(1)},
+		},
+		Retired: []usage.RetiredState{{Name: "old", Activity: used(0, 3)}, {Name: "gone"}},
+	}, "/u")
+
+	if len(o.Retired) != 1 || o.Retired[0].Name != "old" || o.Retired[0].Activity.Week.Sessions != 3 {
+		t.Errorf("retired = %+v, want only old: gone has no sessions this week", o.Retired)
+	}
+
+	if o.Total.Sessions == nil || *o.Total.Sessions != 3 {
+		t.Errorf("open sessions = %v, want 3", o.Total.Sessions)
+	}
+
+	if want := (Totals{Sessions: 1, CostUSD: 0.5, InputTokens: 100, OutputTokens: 10, LinesAdded: 3, LinesRemoved: 1}); o.Total.Today != want {
+		t.Errorf("today = %+v, want %+v", o.Total.Today, want)
+	}
+
+	if want := (Totals{Sessions: 9, CostUSD: 4.5, InputTokens: 900, OutputTokens: 90, LinesAdded: 27, LinesRemoved: 9}); o.Total.Week != want {
+		t.Errorf("week = %+v, want %+v", o.Total.Week, want)
+	}
+
+	none := FromUsage(usage.Overview{Accounts: []usage.AccountState{{Name: "home"}}}, "/u")
+	if none.Total.Sessions != nil || none.Retired == nil {
+		t.Errorf("unknown open sessions = %v, retired = %v, want nil and an empty list", none.Total.Sessions, none.Retired)
+	}
+}
+
 func TestPeak(t *testing.T) {
 	t.Parallel()
 

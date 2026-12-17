@@ -22,8 +22,9 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 | Main window (900 × 620, min 720 × 480) | Settings, and what needs room: tables, history, multi-pane work | One window with a sidebar, opened on request, never at start |
 
 - Settings live only in the main window and save on each change. The panel's `⚙` opens it.
-- A card shows identity, limits and the primary action (New Session). Everything else goes in its `⋯` menu.
-  The cards already feel crowded: adding a line means removing or merging one.
+- A card shows identity, limits and the primary action (`＋ New`, on the header line). Everything else goes in its `⋯`
+  menu, and activity in the window's Overview. Adding a line to a card means removing or merging one.
+- The panel's footer has Sync All and Open Klauds; rare actions (setup, config folder, quit) go in its `⋯` menu.
 
 ## 2. Panel lifecycle
 
@@ -47,8 +48,9 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 
 ### Main window (`app/window.go`)
 
-- One instance, built when first opened: `OpenWindow` shows and focuses it. Closing hides it and keeps its state; Esc
-  only closes a sheet.
+- One instance, built when first opened: `OpenWindow(view)` shows and focuses it on that view (`""` keeps the
+  current one). Closing hides it and keeps its state; Esc only closes a sheet.
+- Add a view in `window.go` and in `VIEWS` (`MainApp.tsx`).
 - macOS: the app is an accessory (`ActivationPolicyAccessory`, `LSUIElement`). Show the Dock icon only while the
   window is open (`showDockIcon` / `hideDockIcon`). They wait for the main thread: call them from a goroutine.
 - Windows and Linux: do not set `HiddenOnTaskbar` on it. Wails quits there when the last window is *closed*: keep the
@@ -69,8 +71,8 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 - Never animate the icon for routine refreshes.
 - Left click toggles the panel; right click opens the native menu. Some Linux hosts only open the menu, so **Show
   Klauds** stays its first item, and no essential action may depend on the left click.
-- Keep the menu short: Show, Settings…, Refresh, Open Config Folder, Quit. Call `menu.Update()` after changing items at
-  runtime.
+- Keep the menu short: Show, Overview, Settings…, Refresh, Open Config Folder, Quit. Call `menu.Update()` after
+  changing items at runtime.
 
 ## 4. Data and feedback
 

@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1 done; U2 in progress (window and Settings built, Overview and the lighter panel next). Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1 and U2 done; U3 next. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -121,6 +121,19 @@ As built (window and Settings):
   Wails' own handler would show every hidden window, the panel too.
 - No full screen on macOS: hiding a full-screen window may leave its empty space behind.
 - Running actions are in Go (`tray.Running`) and travel in `Snapshot.busy`; an action already running is refused.
+- Checked in Chrome with mock data, then by hand in the running app on macOS. Not checked yet: Windows and Linux.
+
+As built (Overview and the lighter panel):
+- `OpenWindow(view)` opens the window on `overview` or `settings`: in the URL when it is built, with the `view` event
+  after that. Open Klauds and Overview (tray menu) go to the first; `⚙`, `Cmd/Ctrl+,` and Settings… to the second.
+- The table has cost, tokens and sessions per period, and totals added up in Go (`Overview.total`). Past logins with
+  sessions in the last 7 days get a row and count in the totals. Open sessions of the account in `~/.claude` are not
+  counted: the row says `—`.
+- Lines changed are only in a cell's tooltip. The Overview has no actions: they come with the account detail (U3).
+- "Limits seen" shows from one hour on, in the card and the table.
+- A card went from about 220 px to 125 (145 with "Limits seen"); one account makes a 226 px panel.
+- A menu opens above its button when there is no room below.
+- The notices (update, CLI, setup, failed refresh) are shared by the panel and the Overview.
 - Checked in Chrome with mock data, then by hand in the running app on macOS. Not checked yet: Windows and Linux.
 
 ### U3. Account detail

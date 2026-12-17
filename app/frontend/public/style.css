@@ -108,8 +108,7 @@ p {
 .panel-header,
 .panel-footer,
 .card-header,
-.usage-line,
-.totals {
+.usage-line {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -182,6 +181,22 @@ button:focus-visible {
   padding: 10px;
   border-radius: 12px;
   background: var(--card);
+}
+
+.card-header > * {
+  flex: none;
+}
+
+.card-header > .spacer {
+  flex: 1;
+}
+
+.card-header > h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .badge {
@@ -259,23 +274,6 @@ button:focus-visible {
     forced-color-adjust: none;
     background: Highlight;
   }
-}
-
-.activity {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.totals {
-  align-items: baseline;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.totals-title {
-  flex: none;
-  width: 44px;
 }
 
 code {
@@ -367,12 +365,6 @@ button:disabled {
   border: 0;
   border-top: 1px solid var(--track);
   margin: 4px 2px;
-}
-
-.new-session {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .split-button {
@@ -504,7 +496,7 @@ input:focus-visible {
 
 .window-page {
   display: grid;
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: 160px 1fr;
   height: 100%;
 }
 
@@ -542,6 +534,93 @@ input:focus-visible {
 
 .view .field > span {
   width: 110px;
+}
+
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.view-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Fixed, so a refresh does not move the columns; the account takes the rest. */
+.accounts {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.accounts th,
+.accounts td {
+  padding: 8px 6px;
+  text-align: right;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.accounts th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.accounts thead th {
+  padding-top: 0;
+  color: var(--muted);
+}
+
+.accounts tbody tr,
+.accounts tfoot tr {
+  border-top: 1px solid var(--track);
+}
+
+.accounts tfoot th,
+.accounts tbody .account-name {
+  font-weight: 600;
+}
+
+.accounts tbody th > .muted,
+.account-name > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-name .badge {
+  flex: none;
+  font-weight: 400;
+}
+
+.accounts .percent {
+  width: auto;
+}
+
+.accounts .bar {
+  margin: 3px 0;
+}
+
+.col-open {
+  width: 36px;
+}
+
+.col-limit {
+  width: 68px;
+}
+
+.col-activity {
+  width: 76px;
 }
 
 .overlay {

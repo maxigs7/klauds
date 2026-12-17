@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
 import { AccountCard } from './AccountCard'
-import { ALL, INSTALL_CLI, UPDATE } from './actions'
+import { ALL } from './actions'
 import { ago } from './format'
+import { Menu, type MenuItem } from './Menu'
+import { Notices } from './Notices'
 import { shortcut, shortcutKey } from './platform'
 import { SheetView } from './Sheet'
 import { useKlauds } from './useKlauds'
 
 /** The tray panel: one card per account. */
 export function PanelApp() {
-  const { snapshot, refresh, refreshing, actions, sheet, closeSheet, selfUpdates, runSetup, installCLI } = useKlauds()
+  const klauds = useKlauds()
+  const { snapshot, refresh, refreshing, actions, sheet, closeSheet, runSetup } = klauds
   const root = useRef<HTMLDivElement>(null)
   const [maxHeight, setMaxHeight] = useState(0)
 
@@ -32,7 +35,13 @@ export function PanelApp() {
   const overview = snapshot?.overview ?? null
   const accounts = overview?.accounts ?? []
   const home = overview?.home ?? ''
-  const update = snapshot?.update ?? null
+
+  const more: MenuItem[] = [
+    { label: 'Run Setup…', onSelect: runSetup },
+    { label: 'Open Config Folder', onSelect: () => void Panel.OpenConfigFolder() },
+    'separator',
+    { label: `Quit Klauds (${shortcut('Q')})`, onSelect: () => void Panel.Quit() },
+  ]
 
   // Escape closes one layer at a time (an open menu handles its own), then the panel.
   const onEscape = () => {
@@ -56,7 +65,7 @@ export function PanelApp() {
     } else if (key === 'r') {
       refresh()
     } else if (key === ',') {
-      void Panel.OpenWindow()
+      void Panel.OpenWindow('settings')
     } else if (key === 'q') {
       void Panel.Quit()
     } else {
@@ -81,7 +90,7 @@ export function PanelApp() {
         </button>
         <button
           className="icon-button"
-          onClick={() => void Panel.OpenWindow()}
+          onClick={() => void Panel.OpenWindow('settings')}
           title={`Settings (${shortcut(',')})`}
           aria-label="Settings"
         >
@@ -90,66 +99,7 @@ export function PanelApp() {
       </header>
 
       <div className="panel-body">
-        {update?.newer && (
-          <div className="notice setup">
-            <span>
-              klauds {update.latest} is available (this is {update.current}).
-              {selfUpdates && ' Klauds restarts when it is installed.'}
-            </span>
-            <button
-              onClick={() => actions.report(UPDATE, () => Panel.Update())}
-              disabled={actions.busy(UPDATE)}
-              title={
-                selfUpdates
-                  ? 'Runs klauds update: installs the latest CLI and this app'
-                  : 'Runs klauds update: installs the latest CLI (update this app with your package manager)'
-              }
-            >
-              {actions.busy(UPDATE) ? 'Updating…' : selfUpdates ? 'Update' : 'Update CLI'}
-            </button>
-          </div>
-        )}
-
-        {(snapshot?.cli === 'missing' || snapshot?.cli === 'outdated') && (
-          <div className="notice setup">
-            <span>
-              {snapshot.cli === 'missing'
-                ? 'The klauds command is not installed. Klauds carries it and can install it for your account.'
-                : 'This app carries a newer klauds than the one installed.'}
-            </span>
-            <button
-              onClick={installCLI}
-              disabled={actions.busy(INSTALL_CLI)}
-            >
-              {actions.busy(INSTALL_CLI) ? 'Installing…' : snapshot.cli === 'missing' ? 'Install' : 'Update'}
-            </button>
-          </div>
-        )}
-
-        {snapshot?.needsSetup && (
-          <div className="notice setup">
-            <span>
-              No accounts yet. <code>klauds setup</code> adds them; it asks before each change.
-            </span>
-            <button onClick={runSetup}>Run Setup…</button>
-          </div>
-        )}
-        {snapshot && !snapshot.needsSetup && snapshot.error && (
-          <div className="notice setup error" role="alert">
-            <div className="notice-text">
-              <strong>
-                {overview ? `Could not refresh. This is from ${ago(overview.generatedAt)}.` : 'Could not read the accounts.'}
-              </strong>
-              <span className="muted">{snapshot.error}</span>
-            </div>
-            <button onClick={refresh} disabled={refreshing}>
-              {refreshing ? 'Retrying…' : 'Retry'}
-            </button>
-          </div>
-        )}
-        {!snapshot && <p className="muted">Loading…</p>}
-        {overview && accounts.length === 0 && <p className="muted">No accounts yet.</p>}
-
+        <Notices {...klauds} />
         {accounts.map((account, i) => (
           <AccountCard
             key={account.name}
@@ -175,13 +125,10 @@ export function PanelApp() {
           {actions.notice(ALL) && `✓ ${actions.notice(ALL)}`}
         </span>
         <span className="spacer" />
-        <button onClick={runSetup} title="Run klauds setup in a terminal: add accounts; it asks before each change">
-          Setup…
+        <button onClick={() => void Panel.OpenWindow('overview')} title="Usage of every account, and the settings">
+          Open Klauds
         </button>
-        <button onClick={() => void Panel.OpenConfigFolder()}>Open Config Folder</button>
-        <button onClick={() => void Panel.Quit()} title={`Quit Klauds (${shortcut('Q')})`}>
-          Quit
-        </button>
+        <Menu label="⋯" title="More actions" items={more} />
       </footer>
     </div>
   )
