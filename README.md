@@ -317,9 +317,10 @@ scripts/release.sh --cli-only      # same without the app (no wails3 or pnpm nee
 ```
 
 Asset names are fixed, so `releases/latest/download/<name>` always points at the newest release. To publish,
-bump `VERSION`, commit, then push a matching tag:
+bump `VERSION` in a PR (`chore: prepare 0.3.0`), merge it, then tag that commit on `main`:
 
 ```bash
+git switch main && git pull
 git tag v0.3.0 && git push origin v0.3.0
 ```
 
@@ -479,8 +480,20 @@ actionlint
 scripts/release.sh --cli-only  # packaging still works
 ```
 
-CI runs the same in `.github/workflows/go-test.yml` (Linux, macOS, Windows × Go 1.26 and stable, plus the snapshot),
-`go-lint.yml` and `go-security.yml` (govulncheck, gosec).
+### Branches and pull requests
+
+The repo follows GitHub Flow: `main` is always releasable and changes only through pull requests.
+
+1. Branch from `main` with a short-lived branch (`feat/…`, `fix/…`, `chore/…`).
+2. Open a PR whose title is a [conventional commit](https://www.conventionalcommits.org): it becomes the commit on `main`.
+3. Squash-merge once `ci` is green and the conversations are resolved. The branch is deleted on merge.
+
+`.github/workflows/ci.yml` runs what the changed files need: `go-test.yml` (Linux, macOS, Windows × Go 1.26 and stable,
+plus the snapshot), `go-lint.yml`, `go-security.yml` (govulncheck, gosec; also weekly) and `app.yml` (the app's packages).
+Its last job, `ci`, is the only required check. If it failed because GitHub had no macOS runner free, re-run the failed jobs.
+
+Dependabot opens weekly PRs for Go modules, npm packages and actions (pinned by commit SHA). Wails is upgraded by hand:
+`go.mod`, `@wailsio/runtime`, `WAILS_VERSION` in `app.yml` and `release.yml`, and the version under [Tools](#tools) move together.
 
 ## Limits
 
