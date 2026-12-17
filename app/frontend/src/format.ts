@@ -45,10 +45,6 @@ export function tokens(count: number): string {
   return String(count)
 }
 
-export function cost(usd: number): string {
-  return `$${usd.toFixed(2)}`
-}
-
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }

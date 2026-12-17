@@ -1,9 +1,11 @@
 import type { Account, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
+import { DefaultBadge, identityOf, menuItems, NewSession } from './AccountActions'
 import type { Actions } from './actions'
-import { ago, organizationLabel, plural, stale, tilde } from './format'
+import { ago, plural, stale } from './format'
 import { UsageBar, usageOf } from './Limits'
-import { Menu, type MenuItem } from './Menu'
+import { Menu } from './Menu'
+import { accountView } from './views'
 
 type CardProps = {
   account: Account
@@ -14,8 +16,7 @@ type CardProps = {
 }
 
 export function AccountCard({ account, home, actions, shortcut }: CardProps) {
-  const signedIn = account.email != null
-  const identity = signedIn ? `${account.email} · ${organizationLabel(account.organization, account.email)}` : 'Not signed in'
+  const identity = identityOf(account)
   const busy = actions.busy(account.name)
   const notice = actions.notice(account.name)
 
@@ -23,11 +24,7 @@ export function AccountCard({ account, home, actions, shortcut }: CardProps) {
     <section className="card" aria-label={account.name} aria-busy={busy}>
       <header className="card-header">
         <h2 title={account.name}>{account.name}</h2>
-        {account.isDefault && (
-          <span className="badge" title="claude uses this account where no route matches">
-            default
-          </span>
-        )}
+        {account.isDefault && <DefaultBadge />}
         {account.sessions != null && account.sessions > 0 && (
           <span className="sessions" title={`${plural(account.sessions, 'Claude session')} open`}>
             ● {account.sessions}
@@ -38,97 +35,22 @@ export function AccountCard({ account, home, actions, shortcut }: CardProps) {
         <span className="notice-inline" role="status">
           {notice && `✓ ${notice}`}
         </span>
-        <NewSession account={account} home={home} actions={actions} shortcut={shortcut} disabled={!signedIn} />
-        <Menu label="⋯" title={`${account.name} actions`} items={menuItems(account, identity, actions)} />
+        <NewSession account={account} home={home} actions={actions} shortcut={shortcut} />
+        <Menu
+          label="⋯"
+          title={`${account.name} actions`}
+          items={[
+            { label: 'Show Details', onSelect: () => void Panel.OpenWindow(accountView(account.name)) },
+            'separator',
+            ...menuItems(account, actions),
+          ]}
+        />
       </header>
       <p className="identity" title={identity}>
         {identity}
       </p>
       <Limits account={account} />
     </section>
-  )
-}
-
-function menuItems(account: Account, identity: string, actions: Actions): MenuItem[] {
-  const name = account.name
-  const items: MenuItem[] = []
-
-  if (account.email != null) {
-    items.push({
-      label: 'Sign Out…',
-      onSelect: () =>
-        actions.confirm({
-          title: `Sign out ${name}?`,
-          text: identity,
-          button: 'Sign Out',
-          onConfirm: () => actions.report(name, () => Panel.SignOut(name), 'Signed out'),
-        }),
-    })
-  } else {
-    items.push({ label: 'Sign In…', onSelect: () => actions.terminal(`Sign in ${name}`, () => Panel.SignIn(name)) })
-  }
-
-  items.push(
-    { label: 'Login Status', onSelect: () => actions.report(name, () => Panel.LoginStatus(name)) },
-    { label: 'Sync Shared Config', onSelect: () => actions.report(name, () => Panel.Sync(name), 'Synced') },
-    { label: 'Pin a Folder…', onSelect: () => actions.report(name, () => Panel.PinFolder(name)) },
-    'separator',
-  )
-
-  const email = account.email
-  if (email != null) {
-    items.push({ label: 'Copy Email', onSelect: () => void Panel.CopyText(email) })
-  }
-  items.push({ label: 'Open Config Folder', onSelect: () => void Panel.OpenPath(account.configDir) })
-
-  const override = account.settingsOverride
-  if (override != null) {
-    items.push({ label: `Edit settings.${name}.json`, onSelect: () => void Panel.OpenFile(override) })
-  }
-
-  return items
-}
-
-function NewSession({ account, home, actions, shortcut, disabled }: CardProps & { disabled: boolean }) {
-  const name = account.name
-  const folders = account.sessionFolders ?? []
-  const open = (dir: string) => actions.terminal(`New session as ${name}`, () => Panel.OpenSession(name, dir))
-  const first = folders[0] ?? home
-
-  const items: MenuItem[] = folders.map((dir) => ({ label: tilde(dir, home), onSelect: () => open(dir) }))
-  if (folders.length > 0) items.push('separator')
-  items.push(
-    { label: 'Home', onSelect: () => open(home) },
-    {
-      label: 'Choose Folder…',
-      onSelect: () => actions.terminal(`New session as ${name}`, () => Panel.OpenSessionInFolder(name)),
-    },
-  )
-
-  return (
-    <div className="split-button">
-      <button
-        disabled={disabled}
-        onClick={() => open('')}
-        aria-label={`New session as ${name}`}
-        title={
-          disabled
-            ? 'Sign in first'
-            : `Open claude as ${name} in ${tilde(first, home)}${shortcut ? ` (${shortcut})` : ''}; the arrow lists other folders`
-        }
-      >
-        ＋ New
-      </button>
-      {!disabled && <Menu label={<Chevron />} title={`Other folders for ${name}`} items={items} className="chevron" />}
-    </div>
-  )
-}
-
-function Chevron() {
-  return (
-    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-      <path d="M1 1l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   )
 }
 

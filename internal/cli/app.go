@@ -9,6 +9,7 @@ import (
 
 	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/core"
+	"github.com/maxigs7/klauds/internal/session"
 )
 
 // App is what commands read from the process; tests build one with fixtures.
@@ -19,9 +20,9 @@ type App struct {
 	Self    string // the klauds executable, symlinks resolved
 	// Exec runs claude and returns its exit code (exec on Unix: does not return on success).
 	Exec func(bin string, args, env []string) int
-	// Now and Sessions pin the clock and the open-session count in tests; nil means the real ones.
+	// Now and Sessions pin the clock and the open sessions in tests; nil means the real ones.
 	Now      func() time.Time
-	Sessions func(configDir string) int
+	Sessions func(configDir string) ([]session.Session, error)
 }
 
 // ExitError carries a child's exit code (klauds run) or a usage error (2) to main.

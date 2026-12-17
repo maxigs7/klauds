@@ -1,0 +1,260 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Account, AccountDetail, OpenSession, RecentSession, Totals, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
+import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
+import { DefaultBadge, identityOf, menuItems, NewSession } from './AccountActions'
+import { ago, errorText, plural, stale, tilde, tokens } from './format'
+import { UsageBar, usageOf } from './Limits'
+import { Menu } from './Menu'
+import { Notices } from './Notices'
+import type { Klauds } from './useKlauds'
+
+/** Recent sessions shown before asking for all of them. */
+const FIRST = 10
+
+const STATUS: Readonly<Record<string, string>> = { busy: 'Working', waiting: 'Waiting for you', idle: 'Idle' }
+
+/** One account: its login, limits, activity and sessions, with every action on it. */
+export function AccountView({ account, klauds }: { account: Account; klauds: Klauds }) {
+  const { snapshot, actions } = klauds
+  const { name, limits, activity } = account
+  const routes = account.routes ?? []
+  const home = snapshot?.overview?.home ?? ''
+  const { detail, error, retry } = useDetail(name, snapshot?.overview?.generatedAt)
+  const open = detail?.open ?? []
+  const identity = identityOf(account)
+  const notice = actions.notice(name)
+
+  return (
+    <div className="account">
+      <header>
+        <div className="view-header">
+          <h1 title={name}>{name}</h1>
+          {account.isDefault && <DefaultBadge />}
+          {open.length > 0 && <span className="sessions">● {open.length} open</span>}
+          {actions.busy(name) && <span className="spin small" aria-label="Working">↻</span>}
+          <span className="spacer" />
+          <span className="notice-inline" role="status">
+            {notice && `✓ ${notice}`}
+          </span>
+          {account.email == null && (
+            <button className="primary" onClick={() => actions.terminal(`Sign in ${name}`, () => Panel.SignIn(name))}>
+              Sign In…
+            </button>
+          )}
+          <NewSession account={account} home={home} actions={actions} shortcut={null} />
+          <Menu label="⋯" title={`${name} actions`} items={menuItems(account, actions)} />
+        </div>
+        <p className="identity" title={identity}>
+          {identity}
+        </p>
+      </header>
+      <Notices {...klauds} />
+
+      <div className="tiles">
+        <LimitTile title="Session (5h)" window={limits?.fiveHour ?? null} />
+        <LimitTile title="Week" window={limits?.sevenDay ?? null} />
+        <TotalsTile title="Today" totals={activity.today} />
+        <TotalsTile title="7 days" totals={activity.week} />
+      </div>
+      {!limits && account.email != null && (
+        <p className="faint">Plan limits show up once a session of this account draws its status line.</p>
+      )}
+      {limits && stale(limits.updatedAt) && <p className="faint">Limits seen {ago(limits.updatedAt)}</p>}
+
+      {error && (
+        <div className="notice setup error" role="alert">
+          <div className="notice-text">
+            <strong>Could not read the sessions.</strong>
+            <span className="muted">{error}</span>
+          </div>
+          <button onClick={retry}>Retry</button>
+        </div>
+      )}
+      {!detail && !error && <p className="muted">Loading sessions…</p>}
+      {detail && (
+        <>
+          <OpenSessions sessions={open} home={home} />
+          <RecentSessions sessions={detail.recent ?? []} home={home} />
+        </>
+      )}
+
+      <Section title="Folders">
+        {routes.length === 0 ? (
+          <p className="muted">No routes lead to this account.</p>
+        ) : (
+          <ul className="routes">
+            {routes.map((route) => (
+              <li key={route} title={route}>
+                {route === '*' ? 'Everywhere no other route matches' : tilde(route, home)}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="faint">Pinned folders are not listed here.</p>
+      </Section>
+    </div>
+  )
+}
+
+/** The account's sessions, read again after each refresh; the last ones stay until the new ones come. */
+function useDetail(name: string, generatedAt: string | undefined) {
+  const [detail, setDetail] = useState<AccountDetail | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    Panel.AccountDetail(name)
+      .then((d) => {
+        if (!current) return
+        setDetail(d)
+        setError('')
+      })
+      .catch((e: unknown) => {
+        if (current) setError(errorText(e))
+      })
+    return () => {
+      current = false
+    }
+  }, [name, generatedAt, attempt])
+
+  return { detail, error, retry: () => setAttempt((n) => n + 1) }
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="section" aria-label={title}>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function LimitTile({ title, window }: { title: string; window: Window | null }) {
+  if (!window) return <Tile title={title} value="—" />
+  const { used, percent, tone, help, left } = usageOf(window)
+
+  return (
+    <div className="tile" title={help}>
+      <span className="muted">{title}</span>
+      <strong className={`percent ${tone}`}>{percent}</strong>
+      <UsageBar title={title} used={used} tone={tone} />
+      <span className="faint">
+        {window.resetPassed ? 'Reset · waiting for data' : left && (left === 'now' ? 'resets now' : `resets in ${left}`)}
+      </span>
+    </div>
+  )
+}
+
+function TotalsTile({ title, totals }: { title: string; totals: Totals }) {
+  if (totals.sessions === 0) return <Tile title={title} value="—" />
+
+  return (
+    <Tile title={title} value={tokens(totals.inputTokens + totals.outputTokens)}>
+      <span className="faint">tokens</span>
+      <span className="faint">{plural(totals.sessions, 'session')}</span>
+    </Tile>
+  )
+}
+
+function Tile({ title, value, children }: { title: string; value: string; children?: ReactNode }) {
+  return (
+    <div className="tile">
+      <span className="muted">{title}</span>
+      <strong>{value}</strong>
+      {children}
+    </div>
+  )
+}
+
+function OpenSessions({ sessions, home }: { sessions: OpenSession[]; home: string }) {
+  return (
+    <Section title="Open now">
+      {sessions.length === 0 ? (
+        <p className="muted">No open sessions.</p>
+      ) : (
+        <table className="sessions-table">
+          <thead>
+            <tr>
+              <th scope="col">Folder</th>
+              <th scope="col" className="col-status">
+                Status
+              </th>
+              <th scope="col" className="col-when">
+                Started
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map(({ pid, dir, status, app, startedAt }) => (
+              <tr key={pid}>
+                <FolderCell dir={dir} home={home} note={app} />
+                <td>{STATUS[status] ?? (status || '—')}</td>
+                <td>{startedAt ? ago(startedAt) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Section>
+  )
+}
+
+function RecentSessions({ sessions, home }: { sessions: RecentSession[]; home: string }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? sessions : sessions.slice(0, FIRST)
+
+  return (
+    <Section title="Last 30 days">
+      {sessions.length === 0 ? (
+        <p className="muted">No other sessions in the last 30 days.</p>
+      ) : (
+        <>
+          <table className="sessions-table">
+            <thead>
+              <tr>
+                <th scope="col">Folder</th>
+                <th scope="col" className="col-model">
+                  Model
+                </th>
+                <th scope="col" className="col-number">
+                  Tokens
+                </th>
+                <th scope="col" className="col-when">
+                  Last active
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map(({ id, dir, model, tokens: count, at }) => (
+                <tr key={id}>
+                  <FolderCell dir={dir} home={home} />
+                  <td title={model}>{model || '—'}</td>
+                  <td>{count > 0 ? tokens(count) : '—'}</td>
+                  <td title={new Date(at).toLocaleString()}>{ago(at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {sessions.length > FIRST && (
+            <button className="secondary show-all" onClick={() => setAll((a) => !a)} aria-expanded={all}>
+              {all ? 'Show Fewer' : `Show All ${sessions.length}`}
+            </button>
+          )}
+        </>
+      )}
+    </Section>
+  )
+}
+
+/** A folder, cut at its start when it is long: the end tells folders apart. */
+function FolderCell({ dir, home, note }: { dir: string; home: string; note?: string }) {
+  return (
+    <th scope="row" title={dir}>
+      <div className="folder">
+        <bdi>{dir ? tilde(dir, home) : '—'}</bdi>
+      </div>
+      {note && <div className="faint">{note}</div>}
+    </th>
+  )
+}

@@ -50,7 +50,8 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 
 - One instance, built when first opened: `OpenWindow(view)` shows and focuses it on that view (`""` keeps the
   current one). Closing hides it and keeps its state; Esc only closes a sheet.
-- Add a view in `window.go` and in `VIEWS` (`MainApp.tsx`).
+- Add a view in `views.ts` and `MainApp.tsx`, and in `window.go` if Go opens it. An account's view is `account:<name>`.
+- What only one view needs (an account's sessions) is loaded by that view, again after each snapshot, not added to it.
 - macOS: the app is an accessory (`ActivationPolicyAccessory`, `LSUIElement`). Show the Dock icon only while the
   window is open (`showDockIcon` / `hideDockIcon`). They wait for the main thread: call them from a goroutine.
 - Windows and Linux: do not set `HiddenOnTaskbar` on it. Wails quits there when the last window is *closed*: keep the
@@ -122,7 +123,7 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 - Reuse the tokens and classes in `app/frontend/public/style.css`. New colors are variables defined for light and dark,
   never literals in a component.
 - System font, 13 px base, `color-scheme: light dark`. No web fonts, UI kits or icon packs for a few glyphs.
-- `font-variant-numeric: tabular-nums` on every number that changes: percentages, countdowns, tokens, cost.
+- `font-variant-numeric: tabular-nums` on every number that changes: percentages, countdowns, tokens.
 - Truncate long names, emails and paths with an ellipsis and put the full value in `title`. Shorten home to `~`.
 - Keep a solid `--bg` behind text. If translucency is tried, it needs a solid fallback and a contrast check over light
   and dark wallpapers. On macOS a see-through webview needs `-tags private_mac_apis`.
@@ -131,7 +132,7 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 
 - English, short, concrete. Use the CLI's words: account, session, pin, route, sync, shared config.
 - Buttons and menu items are verbs in Title Case; sentences elsewhere. `…` means more input follows before it acts.
-- Costs are estimates: keep the `≈`. Format dates and relative times with `Intl`, through `format.ts`.
+- Show tokens, not cost: on a subscription the cost is an estimate nobody pays. Format dates and relative times with `Intl`, through `format.ts`.
 
 ## 9. Before finishing a UI change
 

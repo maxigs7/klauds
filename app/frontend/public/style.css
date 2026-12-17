@@ -506,11 +506,45 @@ input:focus-visible {
   gap: 2px;
   padding: 12px 8px;
   border-right: 1px solid var(--track);
+  overflow-y: auto;
+}
+
+.sidebar > * {
+  flex: none;
+}
+
+.sidebar > .spacer {
+  flex: 1;
 }
 
 .sidebar button {
   text-align: left;
   padding: 5px 10px;
+}
+
+.sidebar button:has(.sidebar-name) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar .sessions {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar h2 {
+  margin: 12px 10px 2px;
+  font-size: 11px;
+  color: var(--muted);
 }
 
 .sidebar [aria-current] {
@@ -536,7 +570,8 @@ input:focus-visible {
   width: 110px;
 }
 
-.overview {
+.overview,
+.account {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -546,6 +581,22 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.view-header > * {
+  flex: none;
+}
+
+.view-header > .spacer {
+  flex: 1;
+}
+
+.view-header > h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Fixed, so a refresh does not move the columns; the account takes the rest. */
@@ -585,8 +636,19 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.link {
+  min-width: 0;
+  margin: -3px 0 -3px -6px;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
 .accounts tbody th > .muted,
-.account-name > span:first-child {
+.account-name > :first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -621,6 +683,103 @@ input:focus-visible {
 
 .col-activity {
   width: 76px;
+}
+
+.account {
+  gap: 16px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--card);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile strong {
+  width: auto;
+  font-size: 17px;
+  text-align: left;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.sessions-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sessions-table th,
+.sessions-table td {
+  padding: 5px 6px;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sessions-table th:first-child {
+  padding-left: 0;
+}
+
+.sessions-table thead th {
+  color: var(--muted);
+}
+
+.sessions-table tbody tr {
+  border-top: 1px solid var(--track);
+}
+
+/* Right to left only to put the ellipsis at the start. */
+.folder {
+  direction: rtl;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-status,
+.col-model {
+  width: 100px;
+}
+
+.col-when {
+  width: 96px;
+}
+
+.sessions-table .col-number,
+.sessions-table td:nth-child(3):not(:last-child) {
+  width: 60px;
+  text-align: right;
+}
+
+.routes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .overlay {

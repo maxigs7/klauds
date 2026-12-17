@@ -19,9 +19,9 @@ type Klauds struct {
 	Environ func() []string
 	Getwd   func() (string, error)
 	Self    string // the running executable, skipped when looking for claude
-	// Now and Sessions pin the clock and the open-session count; nil means the real ones.
+	// Now and Sessions pin the clock and the open sessions; nil means the real ones.
 	Now      func() time.Time
-	Sessions func(configDir string) int
+	Sessions func(configDir string) ([]session.Session, error)
 }
 
 // NoAccountsError is returned when the accounts file does not exist yet.
@@ -63,21 +63,26 @@ func (k Klauds) now() time.Time {
 
 // Usage is the builder of the overview and the usage dashboard for p.
 func (k Klauds) Usage(p config.Paths) usage.Builder {
-	b := usage.Builder{Paths: p, Now: k.Now, Sessions: k.Sessions, DesktopDir: usage.DesktopDir(runtime.GOOS, p.UserHome, k.Getenv)}
+	b := usage.Builder{Paths: p, Now: k.Now, DesktopDir: usage.DesktopDir(runtime.GOOS, p.UserHome, k.Getenv)}
 	if b.Now == nil {
 		b.Now = time.Now
 	}
 
-	if b.Sessions == nil {
-		lister := session.NewLister()
-		b.Sessions = func(dir string) int {
-			s, _ := lister.Open(dir)
+	b.Sessions = func(dir string) int {
+		s, _ := k.openSessions(dir)
 
-			return len(s)
-		}
+		return len(s)
 	}
 
 	return b
+}
+
+func (k Klauds) openSessions(configDir string) ([]session.Session, error) {
+	if k.Sessions != nil {
+		return k.Sessions(configDir)
+	}
+
+	return session.NewLister().Open(configDir)
 }
 
 // Overview is identity, open sessions, routes, plan limits and activity per account: `klauds overview` and the

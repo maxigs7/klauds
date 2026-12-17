@@ -1,7 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { MainApp, viewOf } from './MainApp'
+import { MainApp } from './MainApp'
 import { PanelApp } from './PanelApp'
+import { viewOf } from './views'
 
 // The main window loads ?view=<its first view>; the panel has none.
 const view = new URLSearchParams(location.search).get('view')

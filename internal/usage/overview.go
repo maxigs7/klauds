@@ -100,18 +100,7 @@ func (b Builder) Build(accounts []config.Account) Overview {
 	routes := readTable(b.Paths.Routes())
 	out := Overview{GeneratedAt: iso(now, nowT.Location()), ConfigHome: b.Paths.Home, Accounts: []AccountState{}}
 
-	// Status line records (cost, lines, limits), with tokens and the sessions without one from the transcripts.
-	byAccount := map[string][]record{}
-	for _, a := range accounts {
-		byAccount[a.Name] = loadRecords(Dir(b.Paths, a.Name), now)
-	}
-
-	retired := b.retiredNames(accounts)
-	for _, name := range retired {
-		byAccount[name] = nil
-	}
-
-	withTranscripts(byAccount, b.transcriptSessions(accounts, now))
+	byAccount, retired := b.records(accounts, now)
 
 	activity := func(records []record) Activity {
 		return Activity{
@@ -155,6 +144,24 @@ func (b Builder) Build(accounts []config.Account) Overview {
 	}
 
 	return out
+}
+
+// records are the sessions of the last 30 days by the account or past login that ran them, and the past logins:
+// status line records (cost, lines, limits), with tokens and the sessions without one from the transcripts.
+func (b Builder) records(accounts []config.Account, now float64) (map[string][]record, []string) {
+	byAccount := map[string][]record{}
+	for _, a := range accounts {
+		byAccount[a.Name] = loadRecords(Dir(b.Paths, a.Name), now)
+	}
+
+	retired := b.retiredNames(accounts)
+	for _, name := range retired {
+		byAccount[name] = nil
+	}
+
+	withTranscripts(byAccount, b.transcriptSessions(accounts, now))
+
+	return byAccount, retired
 }
 
 // JSON is json.dumps(indent=2, ensure_ascii=False) plus print's newline.
