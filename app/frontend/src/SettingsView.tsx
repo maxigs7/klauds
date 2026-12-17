@@ -11,6 +11,12 @@ const REFRESH_CHOICES = [
   { seconds: 900, label: '15 minutes' },
 ]
 
+const USAGE_LIMITS = [
+  { id: 'fiveHour', label: 'Session (5h)' },
+  { id: 'sevenDay', label: 'Week' },
+  { id: 'highest', label: 'Highest of both' },
+]
+
 const isMac = navigator.userAgent.includes('Mac')
 
 /** The app's preferences, inside the panel; every change is saved at once. */
@@ -94,6 +100,18 @@ export function SettingsView({ update, onDone }: { update: UpdateInfo | null; on
           <span>Show the usage percentage in the menu bar</span>
         </label>
       )}
+
+      <label className="field">
+        <span>Tray icon shows</span>
+        <select value={settings.usageLimit} onChange={(e) => save({ usageLimit: e.target.value })}>
+          {USAGE_LIMITS.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">Usage of the account that has used the most.</p>
 
       <label className="check">
         <input

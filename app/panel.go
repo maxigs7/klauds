@@ -37,7 +37,6 @@ type Panel struct {
 	last     tray.Snapshot
 	update   *tray.UpdateInfo
 	settings tray.Settings
-	peak     *float64
 }
 
 // Snapshot is the last refresh's result, without building a new one.
@@ -140,13 +139,8 @@ func (p *Panel) refresh() {
 		snap = tray.Snapshot{Overview: &view}
 	}
 
-	var peak *float64
-	if snap.Overview != nil {
-		peak = snap.Overview.Peak
-	}
-
 	p.mu.Lock()
-	p.last, p.peak = snap, peak
+	p.last = snap
 	p.mu.Unlock()
 
 	p.setIcon()
@@ -158,8 +152,13 @@ func (p *Panel) publish() { p.app.Event.Emit(snapshotEvent, p.Snapshot()) }
 
 func (p *Panel) setIcon() {
 	p.mu.Lock()
-	peak, show := p.peak, p.settings.ShowPercentage
+	overview, settings := p.last.Overview, p.settings
 	p.mu.Unlock()
+
+	var peak *float64
+	if overview != nil {
+		peak = overview.Peak(settings.UsageLimit)
+	}
 
 	if runtime.GOOS != darwin {
 		p.icon.SetIcon(tray.Icon(peak, tray.Light))
@@ -171,7 +170,7 @@ func (p *Panel) setIcon() {
 	p.icon.SetTemplateIcon(tray.Icon(peak, tray.MacTemplate))
 
 	label := ""
-	if show && peak != nil {
+	if settings.ShowPercentage && peak != nil {
 		label = fmt.Sprintf("%d%%", int(math.Round(*peak)))
 	}
 

@@ -148,7 +148,8 @@ As built:
   `dev.klauds.app`, KlaudsBar keeps `dev.klauds.menubar` until the cutover), `LSUIElement` set, app icon from
   `menubar/icon/main.swift`; the template's Icon Composer files are dropped so the `.icns` comes from that PNG.
 - `internal/tray`: `FromUsage` turns `usage.Overview` into a typed, camelCase `Overview` (email and organization
-  `*string`, numbers plain), plus `Peak` (KlaudsBar's `peakUsage`: the highest live window, windows that reset
+  `*string`, numbers plain), plus `Peak(limit)` (the highest live usage over the accounts of the limit chosen in
+  the settings: 5 h by default, week, or the highest of both as KlaudsBar's `peakUsage`; windows that reset
   ignored). `Icon(usage, style)` draws KlaudsBar's `BotMark` in pure Go (signed-distance shapes, 4x4 supersampling):
   a 44 px template image on macOS, 64 px light and dark icons elsewhere (`SetIcon` + `SetDarkModeIcon`).
 - `app.Panel` service: `Snapshot()`, `Refresh()`, `FitHeight(h)`, `OpenConfigFolder()`, `OpenPath(p)`, `Quit()`.

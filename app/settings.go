@@ -34,7 +34,7 @@ func (p *Panel) Settings() tray.Settings {
 	return p.settings
 }
 
-// SetSettings saves s and applies it: the refresh timer, the tray label, the release check.
+// SetSettings saves s and applies it: the refresh timer, the tray icon and label, the release check.
 func (p *Panel) SetSettings(s tray.Settings) (tray.Settings, error) {
 	s = s.Normalized()
 	if err := tray.SaveSettings(p.settingsFile, s); err != nil {

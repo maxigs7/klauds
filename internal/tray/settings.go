@@ -15,6 +15,13 @@ const (
 	defaultRefresh = 60
 )
 
+// The plan limits the tray icon can follow.
+const (
+	LimitFiveHour = "fiveHour"
+	LimitSevenDay = "sevenDay"
+	LimitHighest  = "highest" // whichever of the two is higher
+)
+
 // Settings are the app's preferences, kept in a JSON file.
 type Settings struct {
 	// Terminal is where sessions, sign in and setup open: a TerminalOption ID, "" for the OS default.
@@ -23,16 +30,20 @@ type Settings struct {
 	RefreshSeconds int `json:"refreshSeconds"`
 	// ShowPercentage puts the peak usage next to the tray icon (macOS menu bar only).
 	ShowPercentage bool `json:"showPercentage"`
+	// UsageLimit is the plan limit the tray icon and its percentage follow: LimitFiveHour, LimitSevenDay or
+	// LimitHighest.
+	UsageLimit string `json:"usageLimit"`
 	// CheckUpdates looks for a newer release at start and twice a day.
 	CheckUpdates bool `json:"checkUpdates"`
 }
 
 // DefaultSettings are the settings before the user changes any.
 func DefaultSettings() Settings {
-	return Settings{RefreshSeconds: defaultRefresh, ShowPercentage: true, CheckUpdates: true}
+	return Settings{RefreshSeconds: defaultRefresh, ShowPercentage: true, UsageLimit: LimitFiveHour, CheckUpdates: true}
 }
 
-// Normalized keeps the refresh interval within bounds (0 means the default).
+// Normalized keeps the refresh interval within bounds (0 means the default) and replaces an unknown usage limit by the
+// default.
 func (s Settings) Normalized() Settings {
 	switch {
 	case s.RefreshSeconds == 0:
@@ -41,6 +52,12 @@ func (s Settings) Normalized() Settings {
 		s.RefreshSeconds = MinRefresh
 	case s.RefreshSeconds > MaxRefresh:
 		s.RefreshSeconds = MaxRefresh
+	}
+
+	switch s.UsageLimit {
+	case LimitFiveHour, LimitSevenDay, LimitHighest:
+	default:
+		s.UsageLimit = LimitFiveHour
 	}
 
 	return s
