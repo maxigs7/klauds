@@ -4,13 +4,17 @@
   --bg: #f6f6f8;
   --card: rgba(0, 0, 0, 0.045);
   --text: #1d1d1f;
-  --muted: rgba(0, 0, 0, 0.55);
-  --faint: rgba(0, 0, 0, 0.38);
+  /* Text colors are at least 4.5:1 on --bg and on --card; bar colors 3:1. */
+  --muted: rgba(0, 0, 0, 0.64);
+  --faint: rgba(0, 0, 0, 0.56);
   --accent: #6c63d9;
+  --on-accent: #fff;
   --track: rgba(0, 0, 0, 0.1);
-  --warn: #d97b1c;
+  --warn: #b5620c;
+  --warn-text: #9a5208;
   --high: #d9362b;
-  --ok: #2e9d57;
+  --high-text: #c22a20;
+  --ok: #1b7340;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -18,10 +22,16 @@
     --bg: #232228;
     --card: rgba(255, 255, 255, 0.06);
     --text: #f2f2f5;
-    --muted: rgba(255, 255, 255, 0.6);
-    --faint: rgba(255, 255, 255, 0.4);
+    --muted: rgba(255, 255, 255, 0.64);
+    --faint: rgba(255, 255, 255, 0.52);
     --accent: #afa9ec;
+    --on-accent: #1d1b33;
     --track: rgba(255, 255, 255, 0.14);
+    --warn: #f0963c;
+    --warn-text: #f0963c;
+    --high: #ff7b70;
+    --high-text: #ff7b70;
+    --ok: #4cc47a;
   }
 }
 
@@ -44,6 +54,23 @@ body {
   user-select: none;
   -webkit-user-select: none;
   cursor: default;
+}
+
+/* Takes what the header and footer leave; scrolls once the panel is as tall as its screen allows. */
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.panel-body > * {
+  flex: none;
+}
+
+.panel-body:empty {
+  display: none;
 }
 
 h1,
@@ -100,6 +127,8 @@ button {
   border: 0;
   border-radius: 6px;
   padding: 3px 6px;
+  min-width: 24px;
+  min-height: 24px;
 }
 
 button:hover:not(:disabled) {
@@ -125,6 +154,13 @@ button:focus-visible {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+    opacity: 0.5;
   }
 }
 
@@ -185,11 +221,11 @@ button:focus-visible {
 }
 
 .percent.warn {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .percent.high {
-  color: var(--high);
+  color: var(--high-text);
 }
 
 .bar {
@@ -211,6 +247,18 @@ button:focus-visible {
 
 .bar.high > div {
   background: var(--high);
+}
+
+/* Windows high contrast drops backgrounds. */
+@media (forced-colors: active) {
+  .bar {
+    outline: 1px solid CanvasText;
+  }
+
+  .bar > div {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
 .activity {
@@ -251,10 +299,24 @@ code {
   gap: 8px;
 }
 
+.notice-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.notice-text .muted {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .notice.setup button,
 .primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   white-space: nowrap;
 }
 
@@ -271,17 +333,14 @@ button:disabled {
   opacity: 0.45;
 }
 
-.menu {
-  position: relative;
-}
-
 .menu-list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 2px);
+  position: fixed;
   z-index: 10;
+  box-sizing: border-box;
   min-width: 190px;
   max-width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 4px;
@@ -291,7 +350,12 @@ button:disabled {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
 
+.menu-list button:focus {
+  background: var(--card);
+}
+
 .menu-list button {
+  flex: none;
   text-align: left;
   padding: 4px 8px;
   white-space: nowrap;
@@ -316,16 +380,6 @@ button:disabled {
   display: flex;
   border-radius: 6px;
   background: var(--track);
-}
-
-/* The list opens under the whole button, not under its arrow. */
-.split-button .menu {
-  position: static;
-}
-
-.new-session .menu-list {
-  left: 0;
-  right: auto;
 }
 
 .chevron {

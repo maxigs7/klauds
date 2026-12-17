@@ -47,6 +47,11 @@ func TestFromUsage(t *testing.T) {
 
 	work, me, fresh := o.Accounts[0], o.Accounts[1], o.Accounts[2]
 
+	// "me" lives in ~/.claude, but the * route is work's.
+	if !work.IsDefault || me.IsDefault || fresh.IsDefault {
+		t.Errorf("default = %v / %v / %v, want only work", work.IsDefault, me.IsDefault, fresh.IsDefault)
+	}
+
 	if work.Email == nil || *work.Email != "ana@work.test" || work.Organization == nil || *work.Organization != "Work" {
 		t.Errorf("work identity = %v / %v", work.Email, work.Organization)
 	}

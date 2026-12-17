@@ -22,6 +22,7 @@ var assets embed.FS
 
 const (
 	panelWidth    = 380
+	panelOffset   = 5 // gap between the panel and the tray
 	snapshotEvent = "snapshot"
 )
 
@@ -102,7 +103,6 @@ func main() {
 		AlwaysOnTop:     true,
 		Hidden:          true,
 		DisableResize:   true,
-		HideOnEscape:    true,
 		HideOnFocusLost: true,
 		BackgroundType:  application.BackgroundTypeTranslucent,
 		Windows:         application.WindowsWindow{HiddenOnTaskbar: true},
@@ -126,9 +126,9 @@ func main() {
 
 	icon.SetMenu(menu)
 	icon.SetTooltip("Klauds")
-	icon.AttachWindow(window).WindowOffset(5)
+	icon.AttachWindow(window).WindowOffset(panelOffset)
 
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == windowsOS {
 		icon.WindowDebounce(200 * time.Millisecond)
 	}
 

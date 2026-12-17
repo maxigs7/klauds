@@ -34,7 +34,9 @@ export function AccountCard({ account, home, actions, shortcut }: CardProps) {
         )}
         {busy && <span className="spin small" aria-label="Working">↻</span>}
         <span className="spacer" />
-        {notice && <span className="notice-inline">✓ {notice}</span>}
+        <span className="notice-inline" role="status">
+          {notice && `✓ ${notice}`}
+        </span>
         <Menu label="⋯" title={`${account.name} actions`} items={menuItems(account, identity, actions)} />
       </header>
       <p className="identity" title={identity}>

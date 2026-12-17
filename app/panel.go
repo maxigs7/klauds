@@ -59,10 +59,26 @@ func (p *Panel) Refresh() tray.Snapshot {
 	return p.Snapshot()
 }
 
-// FitHeight sizes the panel to its content, which the frontend measures.
-func (p *Panel) FitHeight(height int) {
-	p.window.SetSize(panelWidth, max(height, 80))
+// FitHeight sizes the panel to its content, which the frontend measures, within the screen it is on. It returns the
+// tallest the panel can be there (0 when unknown): taller content scrolls.
+func (p *Panel) FitHeight(height int) int {
+	limit := 0
+	if screen, err := p.window.GetScreen(); err == nil && screen != nil {
+		limit = tray.MaxPanelHeight(screen.WorkArea.Height)
+	}
+
+	p.window.SetSize(panelWidth, tray.PanelHeight(height, limit))
+
+	// Windows keeps the top-left corner, so a panel above the taskbar would grow behind it.
+	if runtime.GOOS == windowsOS && p.window.IsVisible() {
+		_ = p.icon.PositionWindow(p.window, panelOffset)
+	}
+
+	return limit
 }
+
+// Hide closes the panel: the frontend handles Escape, which first closes what is open in the panel.
+func (p *Panel) Hide() { p.window.Hide() }
 
 // OpenConfigFolder opens klauds' config folder in the file manager.
 func (p *Panel) OpenConfigFolder() error {
@@ -114,7 +130,11 @@ func (p *Panel) refresh() {
 	if err != nil {
 		var missing *core.NoAccountsError
 
-		snap = tray.Snapshot{Error: err.Error(), NeedsSetup: errors.As(err, &missing)}
+		p.mu.Lock()
+		last := p.last
+		p.mu.Unlock()
+
+		snap = tray.FailedSnapshot(last, err.Error(), errors.As(err, &missing))
 	} else {
 		view := tray.FromUsage(o, p.home)
 		snap = tray.Snapshot{Overview: &view}

@@ -24,8 +24,10 @@ type Overview struct {
 
 // Account is one account card.
 type Account struct {
-	Name         string   `json:"name"`
-	ConfigDir    string   `json:"configDir"`
+	Name      string `json:"name"`
+	ConfigDir string `json:"configDir"`
+	// IsDefault is set on the account of the "*" route, which runs claude where no other route matches. It is not
+	// usage.AccountState.IsDefault: that one says the account lives in ~/.claude.
 	IsDefault    bool     `json:"isDefault"`
 	Email        *string  `json:"email"`
 	Organization *string  `json:"organization"`
@@ -73,13 +75,25 @@ type Totals struct {
 // Snapshot is what the panel shows after a refresh: the overview, or why there is none.
 type Snapshot struct {
 	Overview *Overview `json:"overview"`
-	// Error is the message of a failed refresh; NeedsSetup is set when there are no accounts yet.
+	// Error is the message of a failed refresh: Overview is then the last good one, if any. NeedsSetup is set when
+	// there are no accounts yet.
 	Error      string `json:"error"`
 	NeedsSetup bool   `json:"needsSetup"`
 	// Update is the last release check; nil before the first one.
 	Update *UpdateInfo `json:"update"`
 	// CLI is the bundled klauds against the installed one: CLIReady, CLIMissing or CLIOutdated.
 	CLI string `json:"cli"`
+}
+
+// FailedSnapshot is the snapshot after a refresh that failed with message: it keeps the last good overview, unless
+// there are no accounts any more.
+func FailedSnapshot(last Snapshot, message string, needsSetup bool) Snapshot {
+	snap := Snapshot{Error: message, NeedsSetup: needsSetup}
+	if !needsSetup {
+		snap.Overview = last.Overview
+	}
+
+	return snap
 }
 
 // UpdateInfo is a release check: this build's version against the latest release's.
@@ -96,7 +110,7 @@ func FromUsage(o usage.Overview, home string) Overview {
 
 	for _, a := range o.Accounts {
 		acct := Account{
-			Name: a.Name, ConfigDir: a.ConfigDir, IsDefault: a.IsDefault,
+			Name: a.Name, ConfigDir: a.ConfigDir, IsDefault: slices.Contains(a.Routes, "*"),
 			Email: rawString(a.Email), Organization: rawString(a.Organization),
 			Sessions: a.Sessions, Routes: nonNil(a.Routes), RecentDirs: nonNil(a.RecentDirs),
 			SettingsOverride: a.SettingsOverride, SessionFolders: sessionFolders(a, home),
