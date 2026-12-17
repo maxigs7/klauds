@@ -31,6 +31,8 @@ function App() {
   const [selfUpdates, setSelfUpdates] = useState(false)
   const [, setTick] = useState(0)
   const root = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const [maxHeight, setMaxHeight] = useState(0)
 
   useEffect(() => {
     void Panel.Snapshot().then((s) => setSnapshot((current) => current ?? s))
@@ -44,16 +46,26 @@ function App() {
     }
   }, [])
 
-  // The window follows the panel's height, growing and shrinking.
+  // The window follows the panel's height, growing and shrinking, up to what its screen allows: then the cards scroll.
+  // The panel can open on another screen, so it is measured again when it gets the focus.
   useEffect(() => {
     const el = root.current
     if (!el) return
-    const fit = () => void Panel.FitHeight(Math.ceil(el.getBoundingClientRect().height))
+    const fit = () => void Panel.FitHeight(Math.ceil(el.getBoundingClientRect().height)).then(setMaxHeight)
     const observer = new ResizeObserver(fit)
     observer.observe(el)
+    window.addEventListener('focus', fit)
     fit()
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('focus', fit)
+    }
   }, [])
+
+  // The settings open above the cards, which can be scrolled.
+  useEffect(() => {
+    if (showSettings) body.current?.scrollTo(0, 0)
+  }, [showSettings])
 
   const refresh = () => {
     setRefreshing(true)
@@ -120,8 +132,20 @@ function App() {
       return report
     })
 
+  // Escape closes one layer at a time (an open menu handles its own), then the panel.
+  const onEscape = () => {
+    if (sheet) setSheet(null)
+    else if (showSettings) setShowSettings(false)
+    else void Panel.Hide()
+  }
+
   // Shortcuts: 1-9 open a session, R refreshes, comma opens the settings, Q quits.
   const onShortcut = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      if (!event.repeat) onEscape()
+      event.preventDefault()
+      return
+    }
     if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) return
 
     const account = /^[1-9]$/.test(event.key) ? accounts[Number(event.key) - 1] : undefined
@@ -145,7 +169,7 @@ function App() {
   })
 
   return (
-    <div className="panel" ref={root}>
+    <div className="panel" ref={root} style={maxHeight > 0 ? { maxHeight } : undefined}>
       <header className="panel-header">
         <h1>Claude accounts</h1>
         <span className="spacer" />
@@ -164,65 +188,79 @@ function App() {
         </button>
       </header>
 
-      {update?.newer && (
-        <div className="notice setup">
-          <span>
-            klauds {update.latest} is available (this is {update.current}).
-            {selfUpdates && ' Klauds restarts when it is installed.'}
-          </span>
-          <button
-            onClick={() => actions.report(UPDATE, () => Panel.Update())}
-            disabled={actions.busy(UPDATE)}
-            title={
-              selfUpdates
-                ? 'Runs klauds update: installs the latest CLI and this app'
-                : 'Runs klauds update: installs the latest CLI (update this app with your package manager)'
-            }
-          >
-            {actions.busy(UPDATE) ? 'Updating…' : selfUpdates ? 'Update' : 'Update CLI'}
-          </button>
-        </div>
-      )}
+      <div className="panel-body" ref={body}>
+        {update?.newer && (
+          <div className="notice setup">
+            <span>
+              klauds {update.latest} is available (this is {update.current}).
+              {selfUpdates && ' Klauds restarts when it is installed.'}
+            </span>
+            <button
+              onClick={() => actions.report(UPDATE, () => Panel.Update())}
+              disabled={actions.busy(UPDATE)}
+              title={
+                selfUpdates
+                  ? 'Runs klauds update: installs the latest CLI and this app'
+                  : 'Runs klauds update: installs the latest CLI (update this app with your package manager)'
+              }
+            >
+              {actions.busy(UPDATE) ? 'Updating…' : selfUpdates ? 'Update' : 'Update CLI'}
+            </button>
+          </div>
+        )}
 
-      {(snapshot?.cli === 'missing' || snapshot?.cli === 'outdated') && (
-        <div className="notice setup">
-          <span>
-            {snapshot.cli === 'missing'
-              ? 'The klauds command is not installed. Klauds carries it and can install it for your account.'
-              : 'This app carries a newer klauds than the one installed.'}
-          </span>
-          <button
-            onClick={installCLI}
-            disabled={actions.busy(INSTALL_CLI)}
-          >
-            {actions.busy(INSTALL_CLI) ? 'Installing…' : snapshot.cli === 'missing' ? 'Install' : 'Update'}
-          </button>
-        </div>
-      )}
+        {(snapshot?.cli === 'missing' || snapshot?.cli === 'outdated') && (
+          <div className="notice setup">
+            <span>
+              {snapshot.cli === 'missing'
+                ? 'The klauds command is not installed. Klauds carries it and can install it for your account.'
+                : 'This app carries a newer klauds than the one installed.'}
+            </span>
+            <button
+              onClick={installCLI}
+              disabled={actions.busy(INSTALL_CLI)}
+            >
+              {actions.busy(INSTALL_CLI) ? 'Installing…' : snapshot.cli === 'missing' ? 'Install' : 'Update'}
+            </button>
+          </div>
+        )}
 
-      {showSettings && <SettingsView update={update} onDone={() => setShowSettings(false)} />}
+        {showSettings && <SettingsView update={update} onDone={() => setShowSettings(false)} />}
 
-      {snapshot?.needsSetup && (
-        <div className="notice setup">
-          <span>
-            No accounts yet. <code>klauds setup</code> adds them; it asks before each change.
-          </span>
-          <button onClick={runSetup}>Run Setup…</button>
-        </div>
-      )}
-      {snapshot && !snapshot.needsSetup && snapshot.error && <div className="notice error">{snapshot.error}</div>}
-      {!snapshot && <p className="muted">Loading…</p>}
-      {overview && accounts.length === 0 && <p className="muted">No accounts yet.</p>}
+        {snapshot?.needsSetup && (
+          <div className="notice setup">
+            <span>
+              No accounts yet. <code>klauds setup</code> adds them; it asks before each change.
+            </span>
+            <button onClick={runSetup}>Run Setup…</button>
+          </div>
+        )}
+        {snapshot && !snapshot.needsSetup && snapshot.error && (
+          <div className="notice setup error" role="alert">
+            <div className="notice-text">
+              <strong>
+                {overview ? `Could not refresh. This is from ${ago(overview.generatedAt)}.` : 'Could not read the accounts.'}
+              </strong>
+              <span className="muted">{snapshot.error}</span>
+            </div>
+            <button onClick={refresh} disabled={refreshing}>
+              {refreshing ? 'Retrying…' : 'Retry'}
+            </button>
+          </div>
+        )}
+        {!snapshot && <p className="muted">Loading…</p>}
+        {overview && accounts.length === 0 && <p className="muted">No accounts yet.</p>}
 
-      {accounts.map((account, i) => (
-        <AccountCard
-          key={account.name}
-          account={account}
-          home={home}
-          actions={actions}
-          shortcut={i < 9 ? shortcut(String(i + 1)) : null}
-        />
-      ))}
+        {accounts.map((account, i) => (
+          <AccountCard
+            key={account.name}
+            account={account}
+            home={home}
+            actions={actions}
+            shortcut={i < 9 ? shortcut(String(i + 1)) : null}
+          />
+        ))}
+      </div>
 
       {sheet && <SheetView sheet={sheet} onClose={() => setSheet(null)} />}
 
@@ -234,7 +272,9 @@ function App() {
         >
           <span className={actions.busy(ALL) ? 'spin' : undefined}>⇄</span> Sync All
         </button>
-        {actions.notice(ALL) && <span className="notice-inline">✓ {actions.notice(ALL)}</span>}
+        <span className="notice-inline" role="status">
+          {actions.notice(ALL) && `✓ ${actions.notice(ALL)}`}
+        </span>
         <span className="spacer" />
         <button onClick={runSetup} title="Run klauds setup in a terminal: add accounts; it asks before each change">
           Setup…
@@ -250,6 +290,16 @@ function App() {
 
 /** A report or a confirmation, in the panel: a native dialog would take the focus and hide it. */
 function SheetView({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
+  // The safe button takes the focus, which goes back to where it was when the sheet closes.
+  const [opener] = useState(() => document.activeElement)
+  const safe = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    safe.current?.focus()
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [opener])
+
   if (sheet.kind === 'report') {
     const { report } = sheet
     return (
@@ -257,7 +307,7 @@ function SheetView({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
         <h2>{report.title}</h2>
         <pre>{report.text}</pre>
         <div className="sheet-buttons">
-          <button className="primary" onClick={onClose} autoFocus>
+          <button className="primary" onClick={onClose} ref={safe}>
             OK
           </button>
         </div>
@@ -271,7 +321,7 @@ function SheetView({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
       <h2>{confirm.title}</h2>
       <p className="muted">{confirm.text}</p>
       <div className="sheet-buttons">
-        <button onClick={onClose} autoFocus>
+        <button onClick={onClose} ref={safe}>
           Cancel
         </button>
         <button

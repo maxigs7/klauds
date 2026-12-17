@@ -20,6 +20,7 @@ import (
 
 const (
 	darwin        = "darwin"
+	windowsOS     = "windows"
 	repo          = "maxigs7/klauds"
 	updateEvery   = 12 * time.Hour
 	updateTimeout = 15 * time.Second
@@ -174,7 +175,7 @@ func (p *Panel) selfPath() string {
 	switch runtime.GOOS {
 	case darwin:
 		return filepath.Dir(filepath.Dir(filepath.Dir(exe))) // <bundle>.app/Contents/MacOS/klauds-app
-	case "windows":
+	case windowsOS:
 		return exe
 	default:
 		return ""
@@ -197,7 +198,7 @@ func (p *Panel) InstallCLI() tray.Report {
 	text := ""
 	if err == nil {
 		text = "Installed klauds " + strings.TrimSpace(readFile(filepath.Join(p.managed, "VERSION"))) + " in " + p.managed
-		if runtime.GOOS != "windows" {
+		if runtime.GOOS != windowsOS {
 			text += ", linked into " + p.binDir
 		}
 	}
