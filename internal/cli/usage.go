@@ -159,6 +159,7 @@ func usageOnce(app *App, p config.Paths, accts []config.Account, o usageOpts, st
 		}
 
 		data.Accounts = slices.DeleteFunc(data.Accounts, func(a usage.AccountState) bool { return !slices.Contains(o.accounts, a.Name) })
+		data.Retired = nil
 	}
 
 	if o.json {

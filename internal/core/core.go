@@ -5,6 +5,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"time"
 
 	"github.com/maxigs7/klauds/internal/config"
@@ -62,7 +63,7 @@ func (k Klauds) now() time.Time {
 
 // Usage is the builder of the overview and the usage dashboard for p.
 func (k Klauds) Usage(p config.Paths) usage.Builder {
-	b := usage.Builder{Paths: p, Now: k.Now, Sessions: k.Sessions}
+	b := usage.Builder{Paths: p, Now: k.Now, Sessions: k.Sessions, DesktopDir: usage.DesktopDir(runtime.GOOS, p.UserHome, k.Getenv)}
 	if b.Now == nil {
 		b.Now = time.Now
 	}

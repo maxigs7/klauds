@@ -292,10 +292,17 @@ As built (activity; limits not started):
   `message.id` count once. These are the token counts of every session, status line ones included (the status line's
   were a snapshot of the context window, not a total).
 - Owner of a session: the account signed in (`oauthAccount.accountUuid`) as the `accountUuid` of the transcript's last
-  `session-owner` line, `history.jsonl` deciding between accounts that share a login; else the account whose
-  `history.jsonl` has its `sessionId`; else, only for a transcript without `session-owner` (most of Claude Desktop's,
-  which runs under `~/.claude`), the hub's owner: a `default` account if there is one, else the account signed in as
-  the same `accountUuid` as `~/.claude.json`. No match: not shown. The transcripts' own `account` field is a hash of
+  `session-owner` line, `history.jsonl` deciding between accounts that share a login; else the name the `owners` file
+  gives that `accountUuid`; else the account whose `history.jsonl` has its `sessionId`. Claude Desktop's transcripts
+  have no `session-owner`: their `accountUuid` is the folder of Desktop's own session list,
+  `<Desktop data dir>/claude-code-sessions/<accountUuid>/<organizationUuid>/local_*.json` (`cliSessionId`,
+  `priorCliSessionIds`). Switching accounts in Desktop can copy those records, so of several the one with the latest
+  `lastActivityAt` counts, then the oldest file. Any other transcript without an owner, or Desktop's when there is no
+  list, goes to the hub's owner: a `default` account if there is one, else the account signed in as the same
+  `accountUuid` as `~/.claude.json`. No match: not shown.
+- `owners` (config home) names logins without an account: `klauds owners`, the setup's "Past logins" step and
+  `klauds remove` write it. A name that is not an account's is listed under `retired` in the overview (left out when
+  there is none). The tray app does not show it. Desktop's list was only checked on macOS. The transcripts' own `account` field is a hash of
   something else (matches none of the uuid, email or org uuid), so it is not used.
 - A session with a status line record keeps it (cost, lines, limits, model) and takes only the tokens; any other
   becomes a record with `"source": "transcript"`, tokens, cwd and model, and no cost. JSON shape unchanged.

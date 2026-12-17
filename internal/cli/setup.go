@@ -14,6 +14,7 @@ import (
 
 	"github.com/maxigs7/klauds/internal/integration"
 	"github.com/maxigs7/klauds/internal/setup"
+	"github.com/maxigs7/klauds/internal/usage"
 )
 
 const (
@@ -96,8 +97,9 @@ func newSetupCmd(app *App) *cobra.Command {
 				Paths: p, Cwd: wd, In: cmd.InOrStdin(), Out: out, Auto: yes,
 				Color: isTerminal(out) && app.Getenv("NO_COLOR") == "", Getenv: app.Getenv,
 				HostEnv: env, Hosts: integration.All(env), Klauds: app.statusKlauds(),
-				Run: func(args ...string) bool { return app.runKlauds(cmd.Context(), args...) },
-				Now: app.now(), GOOS: runtime.GOOS,
+				Run:     func(args ...string) bool { return app.runKlauds(cmd.Context(), args...) },
+				Unknown: func() []usage.UnknownOwner { return app.unknownOwners(p) },
+				Now:     app.now(), GOOS: runtime.GOOS,
 			})
 			if errors.Is(err, setup.ErrStopped) {
 				_, _ = fmt.Fprintln(out, "\n"+err.Error())

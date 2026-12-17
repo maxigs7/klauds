@@ -217,3 +217,29 @@ func TestRemoveAccount(t *testing.T) {
 		t.Errorf("account dir not moved to backups\n%s", out)
 	}
 }
+
+func TestRemoveKeepsOwner(t *testing.T) {
+	t.Parallel()
+
+	for _, dry := range []bool{true, false} {
+		tr, s, out := lifecycle(t, nil, dry)
+		write(t, filepath.Join(tr.user, ".claude.json"), `{"oauthAccount": {"accountUuid": "u-me"}}`)
+
+		if err := s.Remove(t.Context(), accountsOf(tr), "me", RemoveOptions{RouteTo: "work", HasRouteTo: true}); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+
+		owners := filepath.Join(tr.home, "owners")
+		if dry {
+			if lexists(owners) || !strings.Contains(out.String(), "would keep its past sessions under 'me' (owners)") {
+				t.Errorf("dry run:\n%s", out)
+			}
+
+			continue
+		}
+
+		if got := read(t, owners); !strings.HasSuffix(got, "\nu-me                                 me\n") {
+			t.Errorf("owners:\n%s", got)
+		}
+	}
+}

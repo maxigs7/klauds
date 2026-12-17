@@ -131,6 +131,13 @@ func Render(o Overview, st Style, details bool, userHome string) string {
 		lines, hints = append(lines, l...), append(hints, h...)
 	}
 
+	for _, r := range o.Retired {
+		a := activityLines(AccountState{RecentDirs: r.RecentDirs, Activity: r.Activity}, st, details, now, userHome)
+		if len(a) > 0 {
+			lines = append(append(lines, st.c("1;36", fmt.Sprintf("%-12s", r.Name))+st.c("2", "no longer an account")), append(a, "")...)
+		}
+	}
+
 	if len(hints) > 0 {
 		lines = append(lines, st.c("1;33", "Near the limit"))
 		for _, h := range hints {

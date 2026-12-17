@@ -23,6 +23,15 @@ type Overview struct {
 	GeneratedAt string         `json:"generated_at"`
 	ConfigHome  string         `json:"config_home"`
 	Accounts    []AccountState `json:"accounts"`
+	// Retired are the names of the owners file that are not accounts, with the sessions they ran.
+	Retired []RetiredState `json:"retired,omitempty"`
+}
+
+// RetiredState is an owner without an account: it has sessions in the shared history, but no login, routes or limits.
+type RetiredState struct {
+	Name       string   `json:"name"`
+	RecentDirs []string `json:"recent_dirs"`
+	Activity   Activity `json:"activity"`
 }
 
 // AccountState is one account of the overview.
@@ -75,6 +84,8 @@ type Totals struct {
 type Builder struct {
 	Paths config.Paths
 	Now   func() time.Time
+	// DesktopDir is Claude Desktop's data dir, "" to leave its session list out.
+	DesktopDir string
 	// Sessions counts the open sessions of a config dir.
 	Sessions func(configDir string) int
 }
@@ -95,7 +106,19 @@ func (b Builder) Build(accounts []config.Account) Overview {
 		byAccount[a.Name] = loadRecords(Dir(b.Paths, a.Name), now)
 	}
 
+	retired := b.retiredNames(accounts)
+	for _, name := range retired {
+		byAccount[name] = nil
+	}
+
 	withTranscripts(byAccount, b.transcriptSessions(accounts, now))
+
+	activity := func(records []record) Activity {
+		return Activity{
+			Today: totals(records, midnight), Week: totals(records, now-7*86400),
+			LastActive: lastActive(records, nowT.Location()),
+		}
+	}
 
 	for _, a := range accounts {
 		dir := b.Paths.ConfigDir(a)
@@ -105,11 +128,7 @@ func (b Builder) Build(accounts []config.Account) Overview {
 		st := AccountState{
 			Name: a.Name, ConfigDir: dir, IsDefault: a.IsDefault(), Email: email, Organization: org,
 			Routes: []string{}, RecentDirs: recentDirs(records),
-			Limits: limits(records, now, nowT.Location()),
-			Activity: Activity{
-				Today: totals(records, midnight), Week: totals(records, now-7*86400),
-				LastActive: lastActive(records, nowT.Location()),
-			},
+			Limits: limits(records, now, nowT.Location()), Activity: activity(records),
 		}
 
 		if !a.IsDefault() {
@@ -128,6 +147,11 @@ func (b Builder) Build(accounts []config.Account) Overview {
 		}
 
 		out.Accounts = append(out.Accounts, st)
+	}
+
+	for _, name := range retired {
+		records := byAccount[name]
+		out.Retired = append(out.Retired, RetiredState{Name: name, RecentDirs: recentDirs(records), Activity: activity(records)})
 	}
 
 	return out

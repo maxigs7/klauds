@@ -38,7 +38,7 @@ Every host that launches `claude` (a shell, an editor) goes through it; see [Hos
                                + the config Claude Desktop and the VS Code panel read
 ~/.klauds/<account>/           one per account: login, .claude.json (MCP, project state),
                                org policy caches, synced/ skills, plugins, settings overrides
-~/.config/klauds/              accounts, routes, settings.shared.json, state/, backups/
+~/.config/klauds/              accounts, routes, owners, settings.shared.json, state/, backups/
 ```
 
 `default` is still accepted as an account dir (= `~/.claude` with `CLAUDE_CONFIG_DIR` unset).
@@ -111,7 +111,9 @@ without a yes, so it is safe to re-run; `--yes` takes every default without aski
 3. **Hosts**: wires each shell and editor it finds (`klauds integrate`).
 4. **Shared settings**: `klauds init-shared` if `settings.shared.json` doesn't exist yet.
 5. **Usage tracking**: puts `klauds statusline` in `settings.shared.json`, wrapping your status line if you have one.
-6. **Sync**, 7. **Sign in** for accounts without a login, 8. `klauds doctor` and what is left to do.
+6. **Sync**, 7. **Sign in** for accounts without a login.
+8. **Past logins**: asks whose the sessions of a login without an account are (see [Past logins](#past-logins)).
+9. `klauds doctor` and what is left to do.
 
 ## Hosts
 
@@ -188,6 +190,20 @@ It reads what each account's status line recorded (see [Klauds app](#klauds-app)
 `claude` process and returns instantly; `claude -p /usage` no longer prints plan limits. Bars turn yellow at 60%
 and red at 80%, and accounts at 80% or more are listed under "Near the limit". A window whose reset time has passed
 since it was last seen shows 0%.
+
+### Past logins
+
+History is shared, so it can hold sessions of a login that no account has, such as one you removed. They count for no
+account until you name it:
+
+```bash
+klauds owners                  # named logins, then the ones without a name: sessions, dates and folders (last 30 days)
+klauds owners 1a2b3c4d old-job # its sessions show as old-job, "no longer an account", in klauds usage
+```
+
+Use an account's name to give it those sessions. `klauds setup` asks the same, `klauds remove` names the account it
+removes, and the names are in `~/.config/klauds/owners`. Claude Desktop's sessions are matched through the list
+Desktop keeps per claude.ai account. The Klauds app doesn't show past logins yet.
 
 ### Klauds app
 
