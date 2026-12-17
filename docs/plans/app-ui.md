@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1 to U5 done, and the limit alert of U6. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1 to U5 done, and of U6 the limit alert and resuming a session. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -196,7 +196,7 @@ As built:
 - Alert when a limit passes 80 %, off by default, once per window. Built, see below.
 - Daily usage chart. Not possible from today's data: records hold a running total per session with one timestamp.
   Tokens per day and model could come from the transcripts (a new `transcriptsVersion`); cost could not.
-- Resume a recent session (`claude --resume <id>`) in its folder and account.
+- Resume a recent session (`claude --resume <id>`) in its folder and account. Built, see below.
 
 As built (limit alert):
 - `tray.Alerts` decides after each refresh and remembers the reset time it alerted for, per account and limit, in
@@ -210,6 +210,13 @@ As built (limit alert):
 - To try it on macOS, open a signed bundle with `open`, outside the temporary folders: macOS refuses the permission to a
   binary run directly, without asking.
 - Checked in Chrome with mock data (the setting), then by hand on macOS. Not checked yet: Windows and Linux.
+
+As built (resume):
+- Resume is on each row of "Last 30 days" in an account's view and runs `klauds run <account> --resume <id>` in the terminal.
+- It is off, and the row says why, when the folder is gone or the account has no transcript of the session.
+- The folder is the last one the session was in, not always the one it started in. Claude Code 2.1.352 finds an id from any
+  folder (checked with `claude -p --resume` and an isolated config).
+- Checked in Chrome with mock data. Not checked yet: the running app.
 
 ## Testing
 

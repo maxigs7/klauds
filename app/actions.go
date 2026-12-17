@@ -33,6 +33,15 @@ func (p *Panel) OpenSession(account, dir string) error {
 	return p.terminal(dir, "run", account)
 }
 
+// ResumeSession opens the past session id of account in a terminal, in its folder.
+func (p *Panel) ResumeSession(account, id, dir string) error {
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return fmt.Errorf("the folder %s no longer exists", dir)
+	}
+
+	return p.terminal(dir, "run", account, "--resume", id)
+}
+
 // OpenSessionInFolder asks for a folder and opens a session as account there; a cancelled picker does nothing.
 func (p *Panel) OpenSessionInFolder(account string) error {
 	dir, err := p.chooseFolder("New session as "+account, "Open a Claude session as "+account+" in:", "Open")

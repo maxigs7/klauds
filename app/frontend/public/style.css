@@ -793,6 +793,11 @@ input:focus-visible {
   margin: -3px 0;
 }
 
+/* Why a row cannot act: never cut, it is the only place that says so. */
+.sessions-table th > .faint {
+  white-space: normal;
+}
+
 .unknown {
   color: var(--high-text);
   font-size: 12px;

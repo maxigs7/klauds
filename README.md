@@ -247,6 +247,7 @@ limit or the highest of both. The panel has one card per account with:
 
 Each account has its own view, from the sidebar, its Overview row or **Show Details**: limits and activity, the open
 sessions with folder and status, the sessions of the last 30 days with model and tokens, and its routes and pins.
+**Resume** opens a past session again (`claude --resume`) as that account, in its folder.
 
 **＋ Add…** in the sidebar asks for a name, adds the account in `~/.klauds/<name>`, syncs it and opens a terminal to sign in.
 **Remove Account…**, in the `⋯` of an account's view, first shows what [`klauds remove`](#removing-an-account) would do, which
