@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1 to U4 done. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1 to U5 done. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -179,6 +179,18 @@ As built (view):
 ### U5. Accounts
 Add Account… (name, then sync, then sign in through the terminal), Make Default, Remove Account… (shows the dry run, asks
 for `--route-to` when it is the default, then confirms). `add` and `default` move from `internal/cli` to `core`.
+
+As built:
+- ＋ Add… is under the accounts in the sidebar. A wrong or taken name is answered in the sheet; after that the window goes to
+  the new account, and a failed sync stops before the sign-in. With no accounts yet, Run Setup… is still the way.
+- `add` refuses a dir that another account already uses: `Work` and `work` share one on macOS and Windows, and removing one
+  would take the other's login.
+- Make Default is in the account menu (card and view), and in Folders on the default account's row. It does not ask: it
+  can be undone.
+- Remove Account… is only in the account's view. The sheet shows the dry run, read again when the route-to account or the
+  snapshot changes, and the known pins that name the account. With open sessions the button is off, as `remove` would refuse.
+- Removing holds Sync All and the folder actions meanwhile. Its report stays on screen: it says where the backup is.
+- Checked in Chrome with mock data, then by hand in the running app on macOS. Not checked yet: Windows and Linux.
 
 ### U6. Later, if wanted
 - Alert when a limit passes 80 %, off by default, once per window.

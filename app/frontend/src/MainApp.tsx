@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Events, Window } from '@wailsio/runtime'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
+import { AddAccount, RemoveAccount } from './AccountForms'
 import { AccountView } from './AccountView'
 import { plural } from './format'
 import { FoldersView } from './FoldersView'
@@ -11,19 +12,26 @@ import { SheetView } from './Sheet'
 import { useKlauds } from './useKlauds'
 import { accountOf, accountView, viewOf, type View } from './views'
 
+type Form = { kind: 'add' } | { kind: 'remove'; account: string }
+
 /** The main window: a sidebar and the view it selects. */
 export function MainApp({ initial }: { initial: View }) {
   const klauds = useKlauds()
   const { snapshot, refresh, actions, sheet, closeSheet, selfUpdates, installCLI } = klauds
   const [selected, setView] = useState(initial)
   const page = useRef<HTMLDivElement>(null)
-  const covered = sheet !== null
+  const [form, setForm] = useState<Form | null>(null)
 
   const accounts = snapshot?.overview?.accounts ?? []
   const name = accountOf(selected)
   const account = accounts.find((a) => a.name === name)
   // An account that was removed has no view; before the first snapshot it is not known yet.
   const view: View = name !== null && !account && snapshot?.overview ? 'overview' : selected
+
+  // The account of the form can go while it is open.
+  const removing = form?.kind === 'remove' ? accounts.find((a) => a.name === form.account) : undefined
+  const covered = sheet !== null || form?.kind === 'add' || removing !== undefined
+  const closeForm = () => setForm(null)
 
   // Before the sheet gives the focus back, which an inert page would refuse.
   useLayoutEffect(() => {
@@ -37,6 +45,7 @@ export function MainApp({ initial }: { initial: View }) {
   const onKeyDown = (event: KeyboardEvent) => {
     const key = shortcutKey(event)
     if (event.key === 'Escape' && sheet) closeSheet()
+    else if (event.key === 'Escape' && form) closeForm()
     else if (key === 'w') void Window.Close()
     else if (key === 'r') refresh()
     else if (key === 'q') void Panel.Quit()
@@ -82,6 +91,7 @@ export function MainApp({ initial }: { initial: View }) {
               </>,
             ),
           )}
+          {accounts.length > 0 && <button onClick={() => setForm({ kind: 'add' })}>＋ Add…</button>}
           <span className="spacer" />
           {link('folders', 'Folders')}
           {link('settings', 'Settings')}
@@ -92,15 +102,26 @@ export function MainApp({ initial }: { initial: View }) {
           ) : view === 'folders' ? (
             <FoldersView klauds={klauds} />
           ) : account ? (
-            <AccountView account={account} klauds={klauds} onFolders={() => setView('folders')} />
+            <AccountView
+              account={account}
+              klauds={klauds}
+              onFolders={() => setView('folders')}
+              onRemove={() => setForm({ kind: 'remove', account: account.name })}
+            />
           ) : (
             <OverviewView klauds={klauds} onAccount={(name) => setView(accountView(name))} />
           )}
         </main>
       </div>
-      {sheet && (
+      {covered && (
         <div className="overlay">
-          <SheetView sheet={sheet} onClose={closeSheet} />
+          {sheet ? (
+            <SheetView sheet={sheet} onClose={closeSheet} />
+          ) : removing ? (
+            <RemoveAccount account={removing} klauds={klauds} onClose={closeForm} />
+          ) : (
+            <AddAccount actions={actions} onClose={closeForm} onAdded={(name) => setView(accountView(name))} />
+          )}
         </div>
       )}
     </div>

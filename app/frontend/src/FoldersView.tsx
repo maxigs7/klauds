@@ -4,7 +4,7 @@ import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
 import { FolderCell, Section } from './AccountView'
 import { FOLDERS } from './actions'
 import { errorText, tilde } from './format'
-import { Menu } from './Menu'
+import { Menu, type MenuItem } from './Menu'
 import { Notices } from './Notices'
 import type { Klauds } from './useKlauds'
 import { useLoaded } from './useLoaded'
@@ -96,6 +96,12 @@ export function FoldersView({ klauds }: { klauds: Klauds }) {
               disabled={busy}
               onFree={(dir) => actions.report(FOLDERS, () => Panel.RemoveRoute(dir), true)}
               everywhere={everywhere}
+              defaults={accounts
+                .filter(({ name }) => name !== everywhere?.account)
+                .map(({ name }) => ({
+                  label: name,
+                  onSelect: () => actions.report(FOLDERS, () => Panel.MakeDefault(name), true),
+                }))}
             />
           </Section>
         </>
@@ -175,9 +181,11 @@ type FolderTableProps = {
   onFree: (dir: string) => void
   /** The default account's row, in the routes; null when there is none. */
   everywhere?: Folder | null
+  /** The accounts that can be the default instead. */
+  defaults?: MenuItem[]
 }
 
-function FolderTable({ folders, home, button, disabled, onFree, everywhere }: FolderTableProps) {
+function FolderTable({ folders, home, button, disabled, onFree, everywhere, defaults = [] }: FolderTableProps) {
   return (
     <table className="sessions-table">
       <thead>
@@ -217,7 +225,11 @@ function FolderTable({ folders, home, button, disabled, onFree, everywhere }: Fo
               <div className="faint">The default account</div>
             </th>
             {everywhere ? <AccountCell folder={everywhere} /> : <td className="muted">None</td>}
-            <td />
+            <td>
+              {defaults.length > 0 && !disabled && (
+                <Menu label={everywhere ? 'Change' : 'Set'} title="Default account" className="secondary" items={defaults} />
+              )}
+            </td>
           </tr>
         )}
       </tbody>
