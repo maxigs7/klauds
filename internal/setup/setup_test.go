@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/maxigs7/klauds/internal/config"
+	"github.com/maxigs7/klauds/internal/usage"
 )
 
 // Expectations from Python 3.9's shlex.split (nil: ValueError).
@@ -229,5 +231,47 @@ func TestEOFStops(t *testing.T) {
 	h := newHarness(t)
 	if err := h.run("work\n"); !errors.Is(err, ErrStopped) {
 		t.Fatalf("got %v, want ErrStopped\n%s", err, h.out.String())
+	}
+}
+
+func TestPastLogins(t *testing.T) {
+	t.Parallel()
+
+	for _, auto := range []bool{false, true} {
+		h := newHarness(t)
+		s := &Setup{
+			o: Options{
+				Paths: config.Paths{Home: h.cfg, UserHome: h.home}, Now: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+				Unknown: func() []usage.UnknownOwner {
+					return []usage.UnknownOwner{{UUID: "uuid-of-old", Sessions: 2}, {UUID: "uuid-of-who", Sessions: 1}}
+				},
+			},
+			ui: &ui{in: bufio.NewReader(strings.NewReader("two words\nold\n\n")), out: &h.out, auto: auto},
+		}
+
+		if err := config.AddAccount(s.o.Paths, "work", "~/w"); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := s.owners(); err != nil {
+			t.Fatalf("%v\n%s", err, h.out.String())
+		}
+
+		got, err := config.LoadOwners(s.o.Paths)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if auto {
+			if got != nil || len(s.later) == 0 {
+				t.Errorf("--yes: owners %v, later %q", got, s.later)
+			}
+
+			continue
+		}
+
+		if !slices.Equal(got, []config.Owner{{UUID: "uuid-of-old", Name: "old"}}) {
+			t.Errorf("owners = %v\n%s", got, h.out.String())
+		}
 	}
 }

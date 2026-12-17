@@ -206,7 +206,7 @@ func TestTranscriptOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	old := strings.NewReplacer(`"version":2,`, "", `"owner":"u2",`, "", `"owner":"gone",`, "").Replace(string(state))
+	old := strings.NewReplacer(`"version":`+itoa(transcriptsVersion)+`,`, "", `"owner":"u2",`, "", `"owner":"gone",`, "").Replace(string(state))
 	if strings.Contains(old, `"owner"`) || strings.Contains(old, `"version"`) {
 		t.Fatalf("old state still has owners or a version: %s", old)
 	}

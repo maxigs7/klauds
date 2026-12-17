@@ -13,6 +13,7 @@ import (
 	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/integration"
 	"github.com/maxigs7/klauds/internal/ojson"
+	"github.com/maxigs7/klauds/internal/usage"
 )
 
 // Options wire a run to the process (or to fixtures in tests).
@@ -26,8 +27,9 @@ type Options struct {
 	Getenv   func(string) string
 	HostEnv  integration.Env
 	Hosts    []integration.Host
-	Klauds   string                    // the klauds a status line command should run
-	Run      func(args ...string) bool // runs `klauds <args>` in the terminal, reports success
+	Klauds   string                      // the klauds a status line command should run
+	Run      func(args ...string) bool   // runs `klauds <args>` in the terminal, reports success
+	Unknown  func() []usage.UnknownOwner // logins in the history without a name; nil: none
 	Now      time.Time
 	GOOS     string
 	glob     func(string) ([]string, error)
@@ -66,7 +68,7 @@ func Run(o Options) error {
 
 	s.ui.println(s.ui.style("1", "klauds setup") + s.ui.style("2", "  ·  config in "+s.tilde(o.Paths.Home)))
 
-	for _, step := range []func() error{s.accounts, s.routes, s.hosts, s.shared, s.statusline, s.sync, s.signIn, s.finish} {
+	for _, step := range []func() error{s.accounts, s.routes, s.hosts, s.shared, s.statusline, s.sync, s.signIn, s.owners, s.finish} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -660,8 +662,66 @@ func (s *Setup) signIn() error {
 
 // 8 ----------------------------------------------------------------
 
+// owners names the logins that ran sessions in the history but belong to no account. It comes after signing in: until
+// then an account's own sessions can look unknown.
+func (s *Setup) owners() error {
+	s.ui.step(8, "Past logins", "Sessions in the history run by a login no account has. A name shows them in `klauds usage`.")
+
+	var unknown []usage.UnknownOwner
+	if s.o.Unknown != nil && len(s.names()) > 0 {
+		unknown = s.o.Unknown()
+	}
+
+	if len(unknown) == 0 {
+		s.ui.ok("none left to name")
+
+		return nil
+	}
+
+	for _, u := range unknown {
+		s.ui.info(u.Describe(s.o.Paths.UserHome, s.o.Now.Location()))
+
+		if s.ui.auto {
+			s.later = append(s.later, "name the past logins in your history: klauds owners")
+
+			continue
+		}
+
+		if err := s.nameOwner(u); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *Setup) nameOwner(u usage.UnknownOwner) error {
+	for {
+		name, err := s.ui.ask("Whose sessions are these? a past account's name, or one of yours (empty to skip)", "")
+		if err != nil || name == "" {
+			return err
+		}
+
+		if err := config.ValidateName(name); err != nil {
+			s.ui.info(err.Error())
+
+			continue
+		}
+
+		if err := config.SetOwner(s.o.Paths, u.UUID, name); err != nil {
+			return err
+		}
+
+		s.ui.ok("its sessions go to " + name)
+
+		return nil
+	}
+}
+
+// 9 ----------------------------------------------------------------
+
 func (s *Setup) finish() error {
-	s.ui.step(8, "Check", "klauds doctor")
+	s.ui.step(9, "Check", "klauds doctor")
 	s.o.Run("doctor")
 
 	if s.o.GOOS != "windows" {

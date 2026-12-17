@@ -100,7 +100,7 @@ func TestOverviewWithoutAccounts(t *testing.T) {
 func TestUsageDefaults(t *testing.T) {
 	t.Parallel()
 
-	b := Klauds{}.Usage(config.Paths{})
+	b := Klauds{Getenv: func(string) string { return "" }}.Usage(config.Paths{})
 	if b.Now == nil || b.Sessions == nil {
 		t.Fatal("Usage left Now or Sessions nil")
 	}

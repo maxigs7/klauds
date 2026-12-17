@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/maxigs7/klauds/internal/version"
 )
@@ -423,5 +424,40 @@ func TestMissingConfigAndUsage(t *testing.T) {
 
 	if _, err := f.run(t, "list", "--bogus"); exitCode(err) != 2 {
 		t.Errorf("bad flag: exit %d", exitCode(err))
+	}
+}
+
+func TestOwners(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	projects := filepath.Join(f.user, ".claude", "projects", "-p")
+	mkdir(t, projects)
+
+	for sid, uuid := range map[string]string{"a": "aaaa-1111", "b": "aaaa-1111", "c": "aaab-2222"} {
+		writeFile(t, filepath.Join(projects, sid+".jsonl"), `{"type":"session-owner","accountUuid":"`+uuid+`"}`+"\n"+
+			`{"type":"user","timestamp":"`+time.Now().UTC().Format(time.RFC3339)+`","cwd":"/p"}`+"\n", 0o600)
+	}
+
+	out, err := f.run(t, "owners")
+	if err != nil || !strings.Contains(out, "without a name:\n  aaaa-111  2 sessions, ") || !strings.Contains(out, "  aaab-222  1 session, ") {
+		t.Errorf("list: %v\n%s", err, out)
+	}
+
+	if _, err := f.run(t, "owners", "aaa", "old"); err == nil || !strings.Contains(err.Error(), "matches 2 logins") {
+		t.Errorf("ambiguous id: %v", err)
+	}
+
+	if _, err := f.run(t, "owners", "aaaa"); err == nil {
+		t.Error("an id without a name was accepted")
+	}
+
+	if out, err := f.run(t, "owners", "aaaa", "old"); err != nil || out != "aaaa -> old\n" {
+		t.Errorf("name: %v\n%s", err, out)
+	}
+
+	out, err = f.run(t, "owners")
+	if err != nil || !strings.HasPrefix(out, "aaaa-111  old\nwithout a name:\n  aaab-222") {
+		t.Errorf("list after naming: %v\n%s", err, out)
 	}
 }

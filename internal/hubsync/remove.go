@@ -7,7 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/fslink"
+	"github.com/maxigs7/klauds/internal/ojson"
 )
 
 // RemoveOptions are remove's flags.
@@ -51,6 +53,10 @@ func (s *Syncer) Remove(ctx context.Context, accounts []Account, name string, o 
 
 	s.printf("[%s] %s", name, s.tilde(acct))
 
+	if err := s.keepOwner(name, acct); err != nil {
+		return err
+	}
+
 	if err := s.reroute(name, routesPath, hits, o); err != nil {
 		return err
 	}
@@ -78,6 +84,30 @@ func (s *Syncer) Remove(ctx context.Context, accounts []Account, name string, o 
 	s.printf("folders pinned to '%s' with .klauds-account no longer route: re-pin them (klauds pin)", name)
 
 	return nil
+}
+
+// keepOwner names the account's login in the owners file, so its sessions in the shared history keep their name.
+func (s *Syncer) keepOwner(name, acct string) error {
+	o, err := loadObject(s.stateFileFor(acct))
+	if err != nil {
+		return err
+	}
+
+	v, _ := o.Get("oauthAccount")
+
+	login, ok := v.(*ojson.Object)
+	if !ok {
+		return nil
+	}
+
+	id, _ := login.Get("accountUuid")
+
+	uuid, ok := id.(string)
+	if !ok || uuid == "" || !s.act("keep its past sessions under '"+name+"' (owners)") {
+		return nil
+	}
+
+	return config.SetOwner(config.Paths{Home: s.home, UserHome: s.userHome}, uuid, name)
 }
 
 // checkRemove refuses removing the only account, a --route-to that is not another account, and the * account
