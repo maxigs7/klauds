@@ -488,9 +488,10 @@ The repo follows GitHub Flow: `main` is always releasable and changes only throu
 2. Open a PR whose title is a [conventional commit](https://www.conventionalcommits.org): it becomes the commit on `main`.
 3. Squash-merge once `ci` is green and the conversations are resolved. The branch is deleted on merge.
 
-`.github/workflows/ci.yml` runs what the changed files need: `go-test.yml` (Linux, macOS, Windows × Go 1.26 and stable,
-plus the snapshot), `go-lint.yml`, `go-security.yml` (govulncheck, gosec; also weekly) and `app.yml` (the app's packages).
-Its last job, `ci`, is the only required check. If it failed because GitHub had no macOS runner free, re-run the failed jobs.
+`.github/workflows/ci.yml` runs what the changed files need: `go-test.yml` (Linux and Windows × Go 1.26 and stable, macOS
+with stable, plus the snapshot), `go-lint.yml`, `go-security.yml` (govulncheck, gosec; also weekly) and `app.yml` (the app's packages).
+Its last job, `ci`, is the only required check. When it fails only because GitHub had no runner free
+(usually macOS), `ci-retry.yml` re-runs those jobs, up to three times.
 
 Dependabot opens weekly PRs for Go modules, npm packages and actions (pinned by commit SHA). Wails is upgraded by hand:
 `go.mod`, `@wailsio/runtime`, `WAILS_VERSION` in `app.yml` and `release.yml`, and the version under [Tools](#tools) move together.
