@@ -18,8 +18,6 @@ type Overview struct {
 	ConfigHome  string    `json:"configHome"`
 	Home        string    `json:"home"` // the user's home folder, shown as ~
 	Accounts    []Account `json:"accounts"`
-	// Peak is the highest plan usage in percent over every account and live window, nil when none is known.
-	Peak *float64 `json:"peak"`
 }
 
 // Account is one account card.
@@ -83,6 +81,8 @@ type Snapshot struct {
 	Update *UpdateInfo `json:"update"`
 	// CLI is the bundled klauds against the installed one: CLIReady, CLIMissing or CLIOutdated.
 	CLI string `json:"cli"`
+	// Busy are the keys of the actions in progress, so every window shows them.
+	Busy []string `json:"busy"`
 }
 
 // FailedSnapshot is the snapshot after a refresh that failed with message: it keeps the last good overview, unless
@@ -126,21 +126,29 @@ func FromUsage(o usage.Overview, home string) Overview {
 		out.Accounts = append(out.Accounts, acct)
 	}
 
-	out.Peak = peak(out.Accounts)
-
 	return out
 }
 
-// peak is the highest plan limit in use: windows that reset since they were seen say nothing about usage now.
-func peak(accounts []Account) *float64 {
+// Peak is the highest usage in percent of limit (a Settings.UsageLimit) over every account, nil when none is known:
+// windows that reset since they were seen say nothing about usage now.
+func (o Overview) Peak(limit string) *float64 {
 	var best *float64
 
-	for _, a := range accounts {
+	for _, a := range o.Accounts {
 		if a.Limits == nil {
 			continue
 		}
 
-		for _, w := range []*Window{a.Limits.FiveHour, a.Limits.SevenDay} {
+		windows := []*Window{a.Limits.FiveHour, a.Limits.SevenDay}
+
+		switch limit {
+		case LimitFiveHour:
+			windows = windows[:1]
+		case LimitSevenDay:
+			windows = windows[1:]
+		}
+
+		for _, w := range windows {
 			if w == nil || w.ResetPassed {
 				continue
 			}

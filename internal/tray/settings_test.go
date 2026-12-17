@@ -63,7 +63,7 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("missing file = %+v, %v; want defaults", s, err)
 	}
 
-	want := Settings{Terminal: "iTerm", RefreshSeconds: 120, ShowPercentage: true}
+	want := Settings{Terminal: "iTerm", RefreshSeconds: 120, ShowPercentage: true, UsageLimit: LimitSevenDay}
 	if err := SaveSettings(path, want); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestSettings(t *testing.T) {
 	}
 
 	s, err = LoadSettings(path)
-	if err != nil || s.Terminal != "Warp" || s.RefreshSeconds != MinRefresh || !s.CheckUpdates {
+	if err != nil || s.Terminal != "Warp" || s.RefreshSeconds != MinRefresh || s.UsageLimit != LimitFiveHour || !s.CheckUpdates {
 		t.Errorf("partial file = %+v, %v; want Warp, %d s, missing fields at their defaults", s, err, MinRefresh)
 	}
 
@@ -91,6 +91,10 @@ func TestSettings(t *testing.T) {
 
 	if got := (Settings{RefreshSeconds: 99999}).Normalized().RefreshSeconds; got != MaxRefresh {
 		t.Errorf("max refresh = %d", got)
+	}
+
+	if got := (Settings{UsageLimit: "monthly"}).Normalized().UsageLimit; got != LimitFiveHour {
+		t.Errorf("unknown usage limit = %q, want %q", got, LimitFiveHour)
 	}
 
 	if filepath.Base(path) != "app.json" {

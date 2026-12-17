@@ -79,18 +79,49 @@ func TestFromUsage(t *testing.T) {
 	if fresh.SessionFolders == nil {
 		t.Error("session folders should be empty, not nil")
 	}
-
-	// The 91% window reset since it was seen: the peak is the live 42.5%.
-	if o.Peak == nil || *o.Peak != 42.5 {
-		t.Errorf("peak = %v, want 42.5", o.Peak)
-	}
 }
 
-func TestPeakUnknown(t *testing.T) {
+func TestPeak(t *testing.T) {
 	t.Parallel()
 
-	if p := FromUsage(usage.Overview{Accounts: []usage.AccountState{{Name: "a"}}}, "/u").Peak; p != nil {
-		t.Errorf("peak = %v, want nil without limits", *p)
+	accounts := func(limits ...*Limits) Overview {
+		o := Overview{}
+		for _, l := range limits {
+			o.Accounts = append(o.Accounts, Account{Limits: l})
+		}
+
+		return o
+	}
+	two := accounts(
+		&Limits{FiveHour: &Window{Used: 23}, SevenDay: &Window{Used: 30}},
+		&Limits{FiveHour: &Window{Used: 25}, SevenDay: &Window{Used: 7}},
+		nil,
+	)
+	reset := accounts(&Limits{FiveHour: &Window{Used: 91, ResetPassed: true}, SevenDay: &Window{Used: 42.5}})
+
+	tests := []struct {
+		name     string
+		overview Overview
+		limit    string
+		want     *float64
+	}{
+		{"five hour", two, LimitFiveHour, new(25.0)},
+		{"seven day", two, LimitSevenDay, new(30.0)},
+		{"highest", two, LimitHighest, new(30.0)},
+		{"reset window ignored", reset, LimitHighest, new(42.5)},
+		{"only a reset window", reset, LimitFiveHour, nil},
+		{"no limits", accounts(nil), LimitHighest, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := tt.overview.Peak(tt.limit)
+			if (got == nil) != (tt.want == nil) || got != nil && *got != *tt.want {
+				t.Errorf("Peak(%q) = %v, want %v", tt.limit, got, tt.want)
+			}
+		})
 	}
 }
 

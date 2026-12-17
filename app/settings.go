@@ -34,7 +34,7 @@ func (p *Panel) Settings() tray.Settings {
 	return p.settings
 }
 
-// SetSettings saves s and applies it: the refresh timer, the tray label, the release check.
+// SetSettings saves s and applies it: the refresh timer, the tray icon and label, the release check.
 func (p *Panel) SetSettings(s tray.Settings) (tray.Settings, error) {
 	s = s.Normalized()
 	if err := tray.SaveSettings(p.settingsFile, s); err != nil {
@@ -131,6 +131,10 @@ func (p *Panel) CheckForUpdate() tray.UpdateInfo {
 func (p *Panel) Update() tray.Report {
 	const title = "Update klauds"
 
+	return p.exclusive(tray.KeyUpdate, title, func() tray.Report { return p.runUpdate(title) })
+}
+
+func (p *Panel) runUpdate(title string) tray.Report {
 	if _, err := os.Stat(p.cli); err != nil {
 		return tray.NewReport(title, "", err)
 	}
@@ -190,6 +194,10 @@ func (p *Panel) SelfUpdates() bool { return p.selfPath() != "" }
 func (p *Panel) InstallCLI() tray.Report {
 	const title = "Install klauds"
 
+	return p.exclusive(tray.KeyInstallCLI, title, func() tray.Report { return p.installCLI(title) })
+}
+
+func (p *Panel) installCLI(title string) tray.Report {
 	err := tray.InstallCLI(runtime.GOOS, p.bundled, p.managed, p.binDir)
 	if err == nil {
 		err = integration.AddUserPath(p.binDir)
