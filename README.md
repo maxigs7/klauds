@@ -239,7 +239,7 @@ limit or the highest of both. The panel has one card per account with:
 - session (5h) and weekly limit bars, with time to reset
 - **＋ New** (⌘1-9, Ctrl elsewhere): opens `claude` as that account in a terminal, in a recent folder, a route
   folder or one you pick
-- a menu for sign in / out, login status, sync, pin a folder, copy email, open the config folder or `settings.<account>.json`,
+- a menu for sign in / out, login status, sync, pin a folder, make default, copy email, open the config folder or `settings.<account>.json`,
   and **Show Details**
 
 **Open Klauds** opens the main window. Its Overview compares the accounts in a table: limits, open sessions, and today /
@@ -248,8 +248,12 @@ limit or the highest of both. The panel has one card per account with:
 Each account has its own view, from the sidebar, its Overview row or **Show Details**: limits and activity, the open
 sessions with folder and status, the sessions of the last 30 days with model and tokens, and its routes and pins.
 
+**＋ Add…** in the sidebar asks for a name, adds the account in `~/.klauds/<name>`, syncs it and opens a terminal to sign in.
+**Remove Account…**, in the `⋯` of an account's view, first shows what [`klauds remove`](#removing-an-account) would do, which
+pinned folders it leaves behind and, for its routes, which account gets them.
+
 **Folders** lists every pin and route with its account, and answers "Which account runs here?" for a folder you pick. It
-pins and unpins folders, adds and removes routes, and marks the ones that name an account that no longer exists. Pins are
+pins and unpins folders, adds and removes routes, changes the default account, and marks the ones that name an account that no longer exists. Pins are
 found as in `klauds route list`.
 
 Settings (gear, in the main window): terminal, refresh interval, the percentage next to the icon (macOS), launch at
@@ -406,7 +410,8 @@ subscription ends:
 - Refuses while that account has sessions open. A `default` account (`~/.claude`) is only unregistered: the hub,
   its login and its history stay.
 
-`.klauds-account` markers that name the account are not searched for; re-pin those folders with `klauds pin`.
+`.klauds-account` markers that name the account stay: re-pin those folders with `klauds pin`, or `klauds unpin` them. The app lists the ones
+it knows before removing.
 Claude Desktop keeps its own session list per claude.ai account; `remove` doesn't touch it.
 
 ### Shared history

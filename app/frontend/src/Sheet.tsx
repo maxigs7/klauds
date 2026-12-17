@@ -4,17 +4,22 @@ import type { Confirm } from './actions'
 
 export type Sheet = { kind: 'report'; report: Report } | { kind: 'confirm'; confirm: Confirm }
 
-/** A report or a confirmation, in the page: a native dialog would take the focus and hide the panel. */
-export function SheetView({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
-  // The safe button takes the focus, which goes back to where it was when the sheet closes.
+/** Focuses the element it is given (the safe choice) when a sheet opens, and what had the focus when it closes. */
+export function useSheetFocus<T extends HTMLElement>() {
   const [opener] = useState(() => document.activeElement)
-  const safe = useRef<HTMLButtonElement>(null)
+  const first = useRef<T>(null)
   useEffect(() => {
-    safe.current?.focus()
+    first.current?.focus()
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
   }, [opener])
+  return first
+}
+
+/** A report or a confirmation, in the page: a native dialog would take the focus and hide the panel. */
+export function SheetView({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
+  const safe = useSheetFocus<HTMLButtonElement>()
 
   if (sheet.kind === 'report') {
     const { report } = sheet

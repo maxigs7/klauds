@@ -439,12 +439,14 @@ button:disabled {
 }
 
 .field > span {
-  width: 92px;
+  min-width: 92px;
   color: var(--muted);
 }
 
-.field select {
+.field select,
+.field input {
   flex: 1;
+  min-width: 0;
   font: inherit;
   color: var(--text);
   background: var(--bg);
@@ -781,12 +783,13 @@ input:focus-visible {
   width: 72px;
 }
 
-.sessions-table td:has(> button) {
+.sessions-table td:has(> button, > .menu) {
   text-align: right;
 }
 
 /* On the line of the folder. */
-.sessions-table td > button {
+.sessions-table td > button,
+.sessions-table td > .menu {
   margin: -3px 0;
 }
 
@@ -826,7 +829,15 @@ input:focus-visible {
   background: rgba(0, 0, 0, 0.35);
 }
 
+.overlay .sheet ul {
+  max-height: 90px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 .overlay .sheet {
+  max-height: 100%;
+  overflow-y: auto;
   box-sizing: border-box;
   width: min(460px, 100%);
   padding: 16px;
