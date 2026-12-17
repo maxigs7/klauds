@@ -35,6 +35,8 @@ export function SettingsView({ snapshot, actions, selfUpdates, installCLI }: Set
   const [version, setVersion] = useState('')
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [muted, setMuted] = useState('')
 
   const update = snapshot?.update ?? null
   const cli = snapshot?.cli
@@ -42,7 +44,11 @@ export function SettingsView({ snapshot, actions, selfUpdates, installCLI }: Set
   const installing = actions.busy(INSTALL_CLI)
 
   useEffect(() => {
-    void Panel.Settings().then(setSettings)
+    void Panel.Settings().then((s) => {
+      setSettings(s)
+      // The permission can be taken back in the system's settings.
+      if (s.alertLimits) Panel.AllowNotifications().catch((e: unknown) => setMuted(errorText(e)))
+    })
     void Panel.Terminals().then((t) => setTerminals(t ?? []))
     void Panel.Version().then(setVersion)
     Panel.LaunchAtLogin()
@@ -54,6 +60,27 @@ export function SettingsView({ snapshot, actions, selfUpdates, installCLI }: Set
     if (!settings) return
     setError('')
     Panel.SetSettings({ ...settings, ...change })
+      .then(setSettings)
+      .catch((e: unknown) => setError(errorText(e)))
+  }
+
+  const toggleAlerts = async (on: boolean) => {
+    setMuted('')
+    if (on) {
+      setAsking(true)
+      try {
+        await Panel.AllowNotifications()
+      } catch (e: unknown) {
+        setMuted(errorText(e))
+        return
+      } finally {
+        setAsking(false)
+      }
+    }
+    // Read again: another setting can change while macOS asks.
+    setError('')
+    Panel.Settings()
+      .then((current) => Panel.SetSettings({ ...current, alertLimits: on }))
       .then(setSettings)
       .catch((e: unknown) => setError(errorText(e)))
   }
@@ -121,6 +148,19 @@ export function SettingsView({ snapshot, actions, selfUpdates, installCLI }: Set
           </select>
         </label>
         <p className="muted">Usage of the account that has used the most.</p>
+
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.alertLimits}
+            disabled={asking}
+            onChange={(e) => void toggleAlerts(e.target.checked)}
+          />
+          <span>Notify when an account reaches 80% of a limit</span>
+        </label>
+        <p className={muted ? 'unknown' : 'muted'} role="status">
+          {muted || (asking ? 'Waiting for your permission…' : 'Once per session (5h) and per week, for each account.')}
+        </p>
 
         <label className="field">
           <span>Refresh every</span>

@@ -74,7 +74,8 @@ func newPanel() *Panel {
 		bundled:      tray.BundledCLI(runtime.GOOS, exe),
 		managed:      tray.ManagedDir(runtime.GOOS, home, os.Getenv("LOCALAPPDATA"), os.Getenv("XDG_DATA_HOME")),
 		settingsFile: tray.SettingsFile(configDir), reset: make(chan struct{}, 1),
-		main: mainWindow{file: tray.WindowFile(configDir)},
+		main:   mainWindow{file: tray.WindowFile(configDir)},
+		alerts: notifier{file: tray.AlertsFile(configDir)},
 	}
 	p.loadSettings()
 
