@@ -1,0 +1,32 @@
+# Re-runs a ci run that failed only because GitHub never assigned a runner ("The job was not acquired by Runner of type
+# hosted", usually macOS). Those jobs end as cancelled without a single step; any job that did start and failed is left red.
+name: ci-retry
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the jobs that got no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          # The ci job fails because of the others, so it says nothing.
+          bad="$(gh api --paginate "$RUN/jobs?filter=latest&per_page=100" --jq '.jobs[]
+            | select(.name != "ci" and .conclusion != "success" and .conclusion != "skipped")
+            | [(if .conclusion == "cancelled" and (.steps | length) == 0 then "no-runner" else "failed" end), .name] | @tsv')"
+          echo "$bad"
+          if [ -z "$bad" ] || grep -q '^failed' <<< "$bad"; then
+            echo "a job failed on its own: not re-running"
+            exit 0
+          fi
+          gh api -X POST "$RUN/rerun-failed-jobs"
