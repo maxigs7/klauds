@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Account, OpenSession, RecentSession, Totals, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
+import type { Actions } from './actions'
 import { DefaultBadge, identityOf, menuItems, NewSession } from './AccountActions'
 import { ago, plural, stale, tilde, tokens } from './format'
 import { UsageBar, usageOf } from './Limits'
@@ -98,7 +99,7 @@ export function AccountView({ account, klauds, onFolders, onRemove }: AccountVie
       {detail && (
         <>
           <OpenSessions sessions={open} home={home} />
-          <RecentSessions sessions={detail.recent ?? []} home={home} />
+          <RecentSessions account={account} sessions={detail.recent ?? []} home={home} actions={actions} />
         </>
       )}
 
@@ -207,7 +208,16 @@ function OpenSessions({ sessions, home }: { sessions: OpenSession[]; home: strin
   )
 }
 
-function RecentSessions({ sessions, home }: { sessions: RecentSession[]; home: string }) {
+type RecentSessionsProps = {
+  account: Account
+  sessions: RecentSession[]
+  home: string
+  actions: Actions
+}
+
+function RecentSessions({ account, sessions, home, actions }: RecentSessionsProps) {
+  const { name } = account
+  const signedOut = account.email == null
   const [all, setAll] = useState(false)
   const shown = all ? sessions : sessions.slice(0, FIRST)
 
@@ -230,15 +240,28 @@ function RecentSessions({ sessions, home }: { sessions: RecentSession[]; home: s
                 <th scope="col" className="col-when">
                   Last active
                 </th>
+                <th scope="col" className="col-action" aria-label="Action" />
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ id, dir, model, tokens: count, at }) => (
+              {shown.map(({ id, dir, model, tokens: count, at, noResume }) => (
                 <tr key={id}>
-                  <FolderCell dir={dir} home={home} />
+                  <FolderCell dir={dir} home={home} note={noResume} />
                   <td title={model}>{model || '—'}</td>
                   <td>{count > 0 ? tokens(count) : '—'}</td>
                   <td title={new Date(at).toLocaleString()}>{ago(at)}</td>
+                  <td>
+                    <button
+                      disabled={signedOut || noResume !== ''}
+                      onClick={() =>
+                        actions.terminal(`Resume session as ${name}`, () => Panel.ResumeSession(name, id, dir))
+                      }
+                      aria-label={`Resume the session in ${tilde(dir, home)}, ${ago(at)}`}
+                      title={noResume || (signedOut ? 'Sign in first' : `Open this session again as ${name}`)}
+                    >
+                      Resume
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -59,6 +59,55 @@ func TestAccountDetail(t *testing.T) {
 	}
 }
 
+func TestAccountDetailResumable(t *testing.T) {
+	t.Parallel()
+
+	k, _ := newKlauds(t, "work ~/.klauds/work\n")
+
+	p, accts, err := k.Accounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	write := func(path, body string) {
+		t.Helper()
+
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	here := t.TempDir()
+
+	for id, dir := range map[string]string{"ok": here, "moved": filepath.Join(here, "gone"), "empty": here} {
+		write(filepath.Join(usage.Dir(p, "work"), id+".json"),
+			fmt.Sprintf(`{"session_id":%q,"updated_at":%d,"cwd":%q}`, id, k.Now().Unix()-60, dir))
+
+		if id != "empty" {
+			write(filepath.Join(p.ConfigDir(accts[0]), "projects", "-src", id+".jsonl"), "")
+		}
+	}
+
+	d, err := k.AccountDetail("work")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(d.Recent) != 3 {
+		t.Fatalf("recent = %+v, want 3", d.Recent)
+	}
+
+	for _, r := range d.Recent {
+		if r.NoFolder != (r.ID == "moved") || r.NoTranscript != (r.ID == "empty") {
+			t.Errorf("%s: no folder = %v, no transcript = %v", r.ID, r.NoFolder, r.NoTranscript)
+		}
+	}
+}
+
 func TestAccountDetailErrors(t *testing.T) {
 	t.Parallel()
 
