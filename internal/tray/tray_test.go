@@ -31,7 +31,7 @@ func TestFromUsage(t *testing.T) {
 					UpdatedAt: "2026-12-14T11:00:00Z",
 				},
 				Activity: usage.Activity{
-					Today: usage.Totals{Sessions: 1, CostUSD: usage.Num{F: 1.25, Float: true}, InputTokens: usage.Num{F: 1200}},
+					Today: usage.Totals{Sessions: 1, InputTokens: usage.Num{F: 1200}},
 				},
 			},
 			{Name: "me", IsDefault: true, Email: json.RawMessage(`null`)},
@@ -68,7 +68,7 @@ func TestFromUsage(t *testing.T) {
 		t.Errorf("seven day = %+v", w)
 	}
 
-	if work.Activity.Today.CostUSD != 1.25 || work.Activity.Today.InputTokens != 1200 {
+	if work.Activity.Today.InputTokens != 1200 {
 		t.Errorf("today = %+v", work.Activity.Today)
 	}
 
@@ -87,7 +87,7 @@ func TestFromUsageTotals(t *testing.T) {
 	used := func(today, week int) usage.Activity {
 		of := func(n int) usage.Totals {
 			return usage.Totals{
-				Sessions: n, CostUSD: usage.Num{F: float64(n) / 2, Float: true},
+				Sessions:    n,
 				InputTokens: usage.Num{F: float64(n) * 100}, OutputTokens: usage.Num{F: float64(n) * 10},
 				LinesAdded: usage.Num{F: float64(n) * 3}, LinesRemoved: usage.Num{F: float64(n)},
 			}
@@ -113,11 +113,11 @@ func TestFromUsageTotals(t *testing.T) {
 		t.Errorf("open sessions = %v, want 3", o.Total.Sessions)
 	}
 
-	if want := (Totals{Sessions: 1, CostUSD: 0.5, InputTokens: 100, OutputTokens: 10, LinesAdded: 3, LinesRemoved: 1}); o.Total.Today != want {
+	if want := (Totals{Sessions: 1, InputTokens: 100, OutputTokens: 10, LinesAdded: 3, LinesRemoved: 1}); o.Total.Today != want {
 		t.Errorf("today = %+v, want %+v", o.Total.Today, want)
 	}
 
-	if want := (Totals{Sessions: 9, CostUSD: 4.5, InputTokens: 900, OutputTokens: 90, LinesAdded: 27, LinesRemoved: 9}); o.Total.Week != want {
+	if want := (Totals{Sessions: 9, InputTokens: 900, OutputTokens: 90, LinesAdded: 27, LinesRemoved: 9}); o.Total.Week != want {
 		t.Errorf("week = %+v, want %+v", o.Total.Week, want)
 	}
 

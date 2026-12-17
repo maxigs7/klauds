@@ -63,6 +63,16 @@ func (p *Panel) Refresh() tray.Snapshot {
 	return p.Snapshot()
 }
 
+// AccountDetail reads the open and recent sessions of an account, for its view in the main window.
+func (p *Panel) AccountDetail(account string) (tray.AccountDetail, error) {
+	d, err := p.core.AccountDetail(account)
+	if err != nil {
+		return tray.AccountDetail{}, err
+	}
+
+	return tray.FromDetail(d), nil
+}
+
 // FitHeight sizes the panel to its content, which the frontend measures, within the screen it is on. It returns the
 // tallest the panel can be there (0 when unknown): taller content scrolls.
 func (p *Panel) FitHeight(height int) int {

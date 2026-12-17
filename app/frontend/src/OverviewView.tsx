@@ -1,12 +1,13 @@
 import type { Account, Activity, Limits, Overview, Totals, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
-import { ago, cost, organizationLabel, stale, tokens, plural } from './format'
+import { DefaultBadge } from './AccountActions'
+import { ago, organizationLabel, stale, tokens, plural } from './format'
 import { UsageBar, usageOf } from './Limits'
 import { Notices } from './Notices'
 import { shortcut } from './platform'
 import type { Klauds } from './useKlauds'
 
 /** Every account side by side: limits, open sessions and activity. */
-export function OverviewView(klauds: Klauds) {
+export function OverviewView({ klauds, onAccount }: { klauds: Klauds; onAccount: (name: string) => void }) {
   const { snapshot, refresh, refreshing } = klauds
   const overview = snapshot?.overview ?? null
 
@@ -21,12 +22,12 @@ export function OverviewView(klauds: Klauds) {
         </button>
       </header>
       <Notices {...klauds} />
-      {overview && (overview.accounts ?? []).length > 0 && <AccountsTable overview={overview} />}
+      {overview && (overview.accounts ?? []).length > 0 && <AccountsTable overview={overview} onAccount={onAccount} />}
     </div>
   )
 }
 
-function AccountsTable({ overview }: { overview: Overview }) {
+function AccountsTable({ overview, onAccount }: { overview: Overview; onAccount: (name: string) => void }) {
   const accounts = overview.accounts ?? []
   const retired = overview.retired ?? []
   const { total } = overview
@@ -56,7 +57,7 @@ function AccountsTable({ overview }: { overview: Overview }) {
         </thead>
         <tbody>
           {accounts.map((account) => (
-            <AccountRow key={account.name} account={account} />
+            <AccountRow key={account.name} account={account} onOpen={() => onAccount(account.name)} />
           ))}
           {retired.map(({ name, activity }) => (
             <tr key={`retired-${name}`}>
@@ -86,14 +87,11 @@ function AccountsTable({ overview }: { overview: Overview }) {
           </tfoot>
         )}
       </table>
-      <p className="faint">
-        Costs are the API-equivalent estimates Claude Code reports, not charges on a subscription plan.
-      </p>
     </>
   )
 }
 
-function AccountRow({ account }: { account: Account }) {
+function AccountRow({ account, onOpen }: { account: Account; onOpen: () => void }) {
   const { email, organization, limits } = account
   const label = organizationLabel(organization, email)
 
@@ -101,12 +99,10 @@ function AccountRow({ account }: { account: Account }) {
     <tr>
       <th scope="row">
         <div className="account-name">
-          <span title={account.name}>{account.name}</span>
-          {account.isDefault && (
-            <span className="badge" title="claude uses this account where no route matches">
-              default
-            </span>
-          )}
+          <button className="link" title={`Show ${account.name}`} onClick={onOpen}>
+            {account.name}
+          </button>
+          {account.isDefault && <DefaultBadge />}
         </div>
         {email == null ? (
           <div className="muted">Not signed in</div>
@@ -177,8 +173,7 @@ function TotalsCell({ totals }: { totals: Totals }) {
 
   return (
     <td title={linesAdded > 0 || linesRemoved > 0 ? `Lines: +${linesAdded} / −${linesRemoved}` : undefined}>
-      <div>≈{cost(totals.costUsd)}</div>
-      <div className="muted">{tokens(totals.inputTokens + totals.outputTokens)} tokens</div>
+      <div>{tokens(totals.inputTokens + totals.outputTokens)} tokens</div>
       <div className="muted">{plural(totals.sessions, 'session')}</div>
     </td>
   )

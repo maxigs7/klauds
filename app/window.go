@@ -16,7 +16,7 @@ import (
 // saveBoundsAfter is how long the window stays still before its place is saved.
 const saveBoundsAfter = 500 * time.Millisecond
 
-// The views of the main window, as the frontend names them.
+// The views of the main window the Go side opens, as the frontend names them; an account's is "account:<name>".
 const (
 	viewOverview = "overview"
 	viewSettings = "settings"

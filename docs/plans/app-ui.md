@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1 and U2 done; U3 next. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1, U2 and U3 done; U4 next. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -57,7 +57,7 @@ account), the tray menu, and `Cmd/Ctrl+,` (on Settings).
 │ ● proactive  │ Limits      5h 42%        Week 63%       │
 │ ● personal   │ Activity    Today · 7 days               │
 │ ＋ Add…       │ Open now    folder · status · since      │
-│              │ Recent      folder · model · tokens · ≈$ │
+│              │ Recent      folder · model · tokens      │
 │ Folders      │ Folders     routes and pins              │
 │ Settings     │                                          │
 └──────────────┴──────────────────────────────────────────┘
@@ -126,7 +126,7 @@ As built (window and Settings):
 As built (Overview and the lighter panel):
 - `OpenWindow(view)` opens the window on `overview` or `settings`: in the URL when it is built, with the `view` event
   after that. Open Klauds and Overview (tray menu) go to the first; `⚙`, `Cmd/Ctrl+,` and Settings… to the second.
-- The table has cost, tokens and sessions per period, and totals added up in Go (`Overview.total`). Past logins with
+- The table has tokens and sessions per period (cost too at first, removed in U3), and totals added up in Go (`Overview.total`). Past logins with
   sessions in the last 7 days get a row and count in the totals. Open sessions of the account in `~/.claude` are not
   counted: the row says `—`.
 - Lines changed are only in a cell's tooltip. The Overview has no actions: they come with the account detail (U3).
@@ -139,6 +139,20 @@ As built (Overview and the lighter panel):
 ### U3. Account detail
 `core.AccountDetail`: open and recent sessions (up to 30 days: older records are deleted). Actions: New Session in a
 folder, Sign In / Out, Sync, Login Status.
+
+As built:
+- The view is `account:<name>` for `OpenWindow`. It opens from the sidebar, the Overview row and Show Details in a card's
+  `⋯`. An account that is gone falls back to the Overview.
+- `core.AccountDetail` gives the open sessions and, without those, the ones of the last 30 days. The view reads it when it
+  shows and after each snapshot, and keeps the old lists meanwhile. On two real accounts: 0.1 and 0.35 s.
+- The window refreshes when it gets the focus, so a session just opened or a sign-in shows without waiting for the timer.
+- An open session shows what runs it when it is not a terminal (Claude Desktop, VS Code, Agent SDK). The account in
+  `~/.claude` lists its open sessions here, though the Overview does not count them.
+- No cost anywhere in the app: on a subscription it is an API-equivalent estimate nobody pays, and half of the
+  sessions do not report it. `klauds usage` still has it. Model ids read as in the status line ("Opus 5.5").
+- Folders lists the routes only. Pins come with U4, and the view says they are missing.
+- Checked in Chrome with mock data, then by hand in the running app on macOS (before the cost was removed). Not checked
+  yet: Windows and Linux.
 
 ### U4. Folders
 CLI and core first, then the view: `klauds unpin`, `klauds route add|remove|list`, and a record of the pins klauds writes.
@@ -166,3 +180,4 @@ for `--route-to` when it is the default, then confirms). `add` and `default` mov
 - Settings live only in the window (from U2).
 - The window opens on request, never at start.
 - Account detail (U3) goes before folders (U4).
+- The app shows tokens, not cost (from U3).

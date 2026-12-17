@@ -79,12 +79,11 @@ type Activity struct {
 
 // Totals adds up the sessions of a period.
 type Totals struct {
-	Sessions     int     `json:"sessions"`
-	CostUSD      float64 `json:"costUsd"`
-	InputTokens  int64   `json:"inputTokens"`
-	OutputTokens int64   `json:"outputTokens"`
-	LinesAdded   int64   `json:"linesAdded"`
-	LinesRemoved int64   `json:"linesRemoved"`
+	Sessions     int   `json:"sessions"`
+	InputTokens  int64 `json:"inputTokens"`
+	OutputTokens int64 `json:"outputTokens"`
+	LinesAdded   int64 `json:"linesAdded"`
+	LinesRemoved int64 `json:"linesRemoved"`
 }
 
 // Snapshot is what the panel shows after a refresh: the overview, or why there is none.
@@ -171,7 +170,7 @@ func (t *Total) add(a Activity) {
 
 func (t Totals) plus(o Totals) Totals {
 	return Totals{
-		Sessions: t.Sessions + o.Sessions, CostUSD: t.CostUSD + o.CostUSD,
+		Sessions:    t.Sessions + o.Sessions,
 		InputTokens: t.InputTokens + o.InputTokens, OutputTokens: t.OutputTokens + o.OutputTokens,
 		LinesAdded: t.LinesAdded + o.LinesAdded, LinesRemoved: t.LinesRemoved + o.LinesRemoved,
 	}
@@ -251,7 +250,7 @@ func activity(a usage.Activity) Activity {
 
 func totals(t usage.Totals) Totals {
 	return Totals{
-		Sessions: t.Sessions, CostUSD: t.CostUSD.F,
+		Sessions:    t.Sessions,
 		InputTokens: int64(t.InputTokens.F), OutputTokens: int64(t.OutputTokens.F),
 		LinesAdded: int64(t.LinesAdded.F), LinesRemoved: int64(t.LinesRemoved.F),
 	}

@@ -233,10 +233,14 @@ limit or the highest of both. The panel has one card per account with:
 - session (5h) and weekly limit bars, with time to reset
 - **＋ New** (⌘1-9, Ctrl elsewhere): opens `claude` as that account in a terminal, in a recent folder, a route
   folder or one you pick
-- a menu for sign in / out, login status, sync, pin a folder, copy email, open the config folder or `settings.<account>.json`
+- a menu for sign in / out, login status, sync, pin a folder, copy email, open the config folder or `settings.<account>.json`,
+  and **Show Details**
 
 **Open Klauds** opens the main window. Its Overview compares the accounts in a table: limits, open sessions, and today /
-7-day activity (API-equivalent cost, tokens, sessions), with totals. Past logins that still have sessions are listed too.
+7-day activity (tokens, sessions), with totals. Past logins that still have sessions are listed too.
+
+Each account has its own view, from the sidebar, its Overview row or **Show Details**: limits and activity, the open
+sessions with folder and status, the sessions of the last 30 days with model and tokens, and its routes.
 
 Settings (gear, in the main window): terminal, refresh interval, the percentage next to the icon (macOS), launch at
 login and the check for new releases (at start and every 12 hours). **Update** in the panel runs `klauds update`; a deb

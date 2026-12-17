@@ -31,6 +31,7 @@ type Session struct {
 	Entrypoint string `json:"entrypoint"` // cli, claude-desktop, ...
 	Status     string `json:"status"`     // idle, busy, waiting
 	Version    string `json:"version"`
+	StartedAt  int64  `json:"startedAt"` // Unix milliseconds
 }
 
 // Prober reports whether a pid is running and, when it can tell, when it started.

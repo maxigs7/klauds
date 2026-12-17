@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/maxigs7/klauds/internal/config"
+	"github.com/maxigs7/klauds/internal/session"
 )
 
 func newKlauds(t *testing.T, accounts string) (Klauds, string) {
@@ -41,9 +42,11 @@ func newKlauds(t *testing.T, accounts string) (Klauds, string) {
 
 			return out
 		},
-		Getwd:    func() (string, error) { return user, nil },
-		Now:      func() time.Time { return now },
-		Sessions: func(string) int { return 2 },
+		Getwd: func() (string, error) { return user, nil },
+		Now:   func() time.Time { return now },
+		Sessions: func(string) ([]session.Session, error) {
+			return []session.Session{{PID: 1, SessionID: "first", StartedAt: 1000}, {PID: 2, SessionID: "second", StartedAt: 2000}}, nil
+		},
 	}, cfg
 }
 
@@ -71,7 +74,7 @@ func TestOverview(t *testing.T) {
 	}
 
 	if work.Sessions == nil || *work.Sessions != 2 {
-		t.Errorf("work sessions = %v, want 2 (the pinned counter)", work.Sessions)
+		t.Errorf("work sessions = %v, want 2 (the pinned ones)", work.Sessions)
 	}
 }
 
