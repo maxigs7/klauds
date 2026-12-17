@@ -43,6 +43,8 @@ func (p *Panel) SetSettings(s tray.Settings) (tray.Settings, error) {
 
 	p.mu.Lock()
 	checkNow := s.CheckUpdates && !p.settings.CheckUpdates
+	alertNow := s.AlertLimits && !p.settings.AlertLimits
+	overview := p.last.Overview
 	p.settings = s
 	p.mu.Unlock()
 
@@ -55,6 +57,10 @@ func (p *Panel) SetSettings(s tray.Settings) (tray.Settings, error) {
 
 	if checkNow {
 		go p.checkUpdate()
+	}
+
+	if alertNow && overview != nil {
+		go p.alert(*overview)
 	}
 
 	return s, nil

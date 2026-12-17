@@ -35,6 +35,8 @@ type Settings struct {
 	UsageLimit string `json:"usageLimit"`
 	// CheckUpdates looks for a newer release at start and twice a day.
 	CheckUpdates bool `json:"checkUpdates"`
+	// AlertLimits sends a notification when a plan limit of an account passes AlertAt.
+	AlertLimits bool `json:"alertLimits"`
 }
 
 // DefaultSettings are the settings before the user changes any.

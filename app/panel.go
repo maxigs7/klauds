@@ -29,6 +29,7 @@ type Panel struct {
 	main    mainWindow
 	icon    *application.SystemTray
 
+	alerts     notifier
 	running    tray.Running
 	publishing sync.Mutex // keeps the snapshot events in order
 
@@ -152,6 +153,8 @@ func (p *Panel) refresh() {
 	} else {
 		view := tray.FromUsage(o, p.home)
 		snap = tray.Snapshot{Overview: &view}
+
+		go p.alert(view)
 	}
 
 	p.mu.Lock()

@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1 to U5 done. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1 to U5 done, and the limit alert of U6. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -193,10 +193,23 @@ As built:
 - Checked in Chrome with mock data, then by hand in the running app on macOS. Not checked yet: Windows and Linux.
 
 ### U6. Later, if wanted
-- Alert when a limit passes 80 %, off by default, once per window.
+- Alert when a limit passes 80 %, off by default, once per window. Built, see below.
 - Daily usage chart. Not possible from today's data: records hold a running total per session with one timestamp.
   Tokens per day and model could come from the transcripts (a new `transcriptsVersion`); cost could not.
 - Resume a recent session (`claude --resume <id>`) in its folder and account.
+
+As built (limit alert):
+- `tray.Alerts` decides after each refresh and remembers the reset time it alerted for, per account and limit, in
+  `alerts.json` next to `app.json`: restarting the app does not repeat an alert. One that could not be sent stays due.
+- The numbers are the ones a session last reported, so an account used only elsewhere does not alert.
+- The notification has the account's name and the reset time; a click opens the account's view.
+- Wails' notifications service is started when the alerts are first used, not registered with the app: where it cannot
+  start (no bundle on macOS, no session bus on Linux) it would stop the app. macOS asks for permission when the setting is
+  turned on; if it is refused, the setting stays off and says where to allow it.
+- It adds `go-toast` to `go.mod`, used only on Windows.
+- To try it on macOS, open a signed bundle with `open`, outside the temporary folders: macOS refuses the permission to a
+  binary run directly, without asking.
+- Checked in Chrome with mock data (the setting), then by hand on macOS. Not checked yet: Windows and Linux.
 
 ## Testing
 
