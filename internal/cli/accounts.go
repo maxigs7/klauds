@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -159,38 +157,14 @@ func newAddCmd(app *App) *cobra.Command {
 		Short: "Register an account (dir default: ~/.klauds/<account>)",
 		Args:  rangeArgs(1, 2, "klauds add <account> [dir]"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, err := app.paths()
-			if err != nil {
-				return err
-			}
-
-			name := args[0]
-			if err := config.ValidateName(name); err != nil {
-				return err
-			}
-
-			accts, err := config.LoadAccounts(p)
-			if err != nil && !errors.Is(err, config.ErrNoAccounts) {
-				return err
-			}
-
-			if _, ok := config.FindAccount(accts, name); ok {
-				return fmt.Errorf("account '%s' already exists", name)
-			}
-
-			dir := "~/.klauds/" + name
+			name, dir := args[0], ""
 			if len(args) == 2 {
 				dir = args[1]
 			}
 
-			if err := config.AddAccount(p, name, dir); err != nil {
+			dir, err := app.core().Add(name, dir)
+			if err != nil {
 				return err
-			}
-
-			if dir != config.DefaultDir {
-				if err := os.MkdirAll(config.ExpandDir(dir, p.UserHome), 0o700); err != nil {
-					return err
-				}
 			}
 
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "added %s -> %s\nnext: klauds sync %s && klauds login %s\n", name, dir, name, name)
@@ -206,12 +180,12 @@ func newDefaultCmd(app *App) *cobra.Command {
 		Short: "Account for every other folder (the * route): show it, or set it",
 		Args:  rangeArgs(0, 1, "klauds default [account]"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, accts, err := app.accounts()
-			if err != nil {
-				return err
-			}
-
 			if len(args) == 0 {
+				p, _, err := app.accounts()
+				if err != nil {
+					return err
+				}
+
 				cur, err := config.DefaultRoute(p)
 				if err != nil {
 					return err
@@ -226,16 +200,11 @@ func newDefaultCmd(app *App) *cobra.Command {
 				return err
 			}
 
-			acct, err := needAccount(p, accts, args)
-			if err != nil {
+			if err := app.core().SetDefault(args[0]); err != nil {
 				return err
 			}
 
-			if err := config.SetDefaultRoute(p, acct.Name); err != nil {
-				return err
-			}
-
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "every other folder (*) -> %s\n", acct.Name)
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "every other folder (*) -> %s\n", args[0])
 
 			return err
 		},

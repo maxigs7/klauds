@@ -1,6 +1,6 @@
 import type { Account } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
-import type { Actions } from './actions'
+import { FOLDERS, type Actions } from './actions'
 import { organizationLabel, tilde } from './format'
 import { Menu, type MenuItem } from './Menu'
 
@@ -41,8 +41,15 @@ export function menuItems(account: Account, actions: Actions): MenuItem[] {
     { label: 'Login Status', onSelect: () => actions.report(name, () => Panel.LoginStatus(name)) },
     { label: 'Sync Shared Config', onSelect: () => actions.report(name, () => Panel.Sync(name), 'Synced') },
     { label: 'Pin a Folder…', onSelect: () => actions.report(name, () => Panel.PinFolder(name)) },
-    'separator',
   )
+  if (!account.isDefault) {
+    items.push({
+      label: 'Make Default',
+      disabled: actions.busy(FOLDERS),
+      onSelect: () => actions.report(name, () => Panel.MakeDefault(name), 'Now the default'),
+    })
+  }
+  items.push('separator')
 
   const email = account.email
   if (email != null) {

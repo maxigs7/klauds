@@ -14,8 +14,15 @@ const FIRST = 10
 
 const STATUS: Readonly<Record<string, string>> = { busy: 'Working', waiting: 'Waiting for you', idle: 'Idle' }
 
+type AccountViewProps = {
+  account: Account
+  klauds: Klauds
+  onFolders: () => void
+  onRemove: () => void
+}
+
 /** One account: its login, limits, activity and sessions, with every action on it. */
-export function AccountView({ account, klauds, onFolders }: { account: Account; klauds: Klauds; onFolders: () => void }) {
+export function AccountView({ account, klauds, onFolders, onRemove }: AccountViewProps) {
   const { snapshot, actions } = klauds
   const { name, limits, activity } = account
   const routes = account.routes ?? []
@@ -27,6 +34,7 @@ export function AccountView({ account, klauds, onFolders }: { account: Account; 
   const open = detail?.open ?? []
   const identity = identityOf(account)
   const notice = actions.notice(name)
+  const onlyAccount = snapshot?.overview?.accounts?.length === 1
 
   return (
     <div className="account">
@@ -46,7 +54,19 @@ export function AccountView({ account, klauds, onFolders }: { account: Account; 
             </button>
           )}
           <NewSession account={account} home={home} actions={actions} shortcut={null} />
-          <Menu label="⋯" title={`${name} actions`} items={menuItems(account, actions)} />
+          <Menu
+            label="⋯"
+            title={`${name} actions`}
+            items={[
+              ...menuItems(account, actions),
+              'separator',
+              {
+                label: onlyAccount ? 'Remove Account… (it is the only one)' : 'Remove Account…',
+                disabled: onlyAccount || actions.busy(name),
+                onSelect: onRemove,
+              },
+            ]}
+          />
         </div>
         <p className="identity" title={identity}>
           {identity}
