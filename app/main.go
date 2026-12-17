@@ -24,11 +24,13 @@ const (
 	panelWidth    = 380
 	panelOffset   = 5 // gap between the panel and the tray
 	snapshotEvent = "snapshot"
+	viewEvent     = "view" // the main window goes to the view it names
 )
 
 func init() {
-	// Typed event: the binding generator gives the frontend a typed listener.
+	// Typed events: the binding generator gives the frontend typed listeners.
 	application.RegisterEvent[tray.Snapshot](snapshotEvent)
+	application.RegisterEvent[string](viewEvent)
 }
 
 // newPanel reads the process: a GUI app's PATH lacks ~/.local/bin, where claude and klauds live, so it is set
@@ -121,7 +123,8 @@ func main() {
 
 	menu := app.NewMenu()
 	menu.Add("Show Klauds").OnClick(func(*application.Context) { panel.show() })
-	menu.Add("Settings…").OnClick(func(*application.Context) { panel.OpenWindow() })
+	menu.Add("Overview").OnClick(func(*application.Context) { panel.OpenWindow(viewOverview) })
+	menu.Add("Settings…").OnClick(func(*application.Context) { panel.OpenWindow(viewSettings) })
 	menu.Add("Refresh").OnClick(func(*application.Context) { go panel.refresh() })
 	menu.Add("Open Config Folder").OnClick(func(*application.Context) { _ = panel.OpenConfigFolder() })
 	menu.AddSeparator()

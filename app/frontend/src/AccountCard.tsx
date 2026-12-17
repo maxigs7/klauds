@@ -1,7 +1,8 @@
-import type { Account, Totals, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
+import type { Account, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
 import type { Actions } from './actions'
-import { ago, cost, level, organizationLabel, plural, tilde, tokens, until } from './format'
+import { ago, organizationLabel, plural, stale, tilde } from './format'
+import { UsageBar, usageOf } from './Limits'
 import { Menu, type MenuItem } from './Menu'
 
 type CardProps = {
@@ -21,7 +22,7 @@ export function AccountCard({ account, home, actions, shortcut }: CardProps) {
   return (
     <section className="card" aria-label={account.name} aria-busy={busy}>
       <header className="card-header">
-        <h2>{account.name}</h2>
+        <h2 title={account.name}>{account.name}</h2>
         {account.isDefault && (
           <span className="badge" title="claude uses this account where no route matches">
             default
@@ -37,14 +38,13 @@ export function AccountCard({ account, home, actions, shortcut }: CardProps) {
         <span className="notice-inline" role="status">
           {notice && `✓ ${notice}`}
         </span>
+        <NewSession account={account} home={home} actions={actions} shortcut={shortcut} disabled={!signedIn} />
         <Menu label="⋯" title={`${account.name} actions`} items={menuItems(account, identity, actions)} />
       </header>
       <p className="identity" title={identity}>
         {identity}
       </p>
       <Limits account={account} />
-      <Activity account={account} />
-      <NewSession account={account} home={home} actions={actions} shortcut={shortcut} disabled={!signedIn} />
     </section>
   )
 }
@@ -106,18 +106,20 @@ function NewSession({ account, home, actions, shortcut, disabled }: CardProps & 
   )
 
   return (
-    <div className="new-session">
-      <div className="split-button">
-        <button
-          disabled={disabled}
-          onClick={() => open('')}
-          title={`Open claude as ${name} in ${tilde(first, home)}; the arrow lists other folders`}
-        >
-          ＋ New Session
-        </button>
-        {!disabled && <Menu label={<Chevron />} title={`Other folders for ${name}`} items={items} className="chevron" />}
-      </div>
-      {!disabled && shortcut && <span className="faint">{shortcut}</span>}
+    <div className="split-button">
+      <button
+        disabled={disabled}
+        onClick={() => open('')}
+        aria-label={`New session as ${name}`}
+        title={
+          disabled
+            ? 'Sign in first'
+            : `Open claude as ${name} in ${tilde(first, home)}${shortcut ? ` (${shortcut})` : ''}; the arrow lists other folders`
+        }
+      >
+        ＋ New
+      </button>
+      {!disabled && <Menu label={<Chevron />} title={`Other folders for ${name}`} items={items} className="chevron" />}
     </div>
   )
 }
@@ -144,24 +146,13 @@ function Limits({ account }: { account: Account }) {
     <>
       {limits.fiveHour && <UsageRow title="Session (5h)" window={limits.fiveHour} />}
       {limits.sevenDay && <UsageRow title="Week" window={limits.sevenDay} />}
-      <p className="faint">Limits seen {ago(limits.updatedAt)}</p>
+      {stale(limits.updatedAt) && <p className="faint">Limits seen {ago(limits.updatedAt)}</p>}
     </>
   )
 }
 
 function UsageRow({ title, window }: { title: string; window: Window }) {
-  const used = window.resetPassed ? 0 : Math.min(100, Math.max(0, window.used))
-  const tone = window.resetPassed ? null : level(window.used)
-  const reset = window.resetPassed
-    ? 'Reset · waiting for data'
-    : window.resetsAt
-      ? `resets in ${until(window.resetsAt)}`
-      : ''
-  const help = window.resetPassed
-    ? 'This limit reset since a session last reported it.'
-    : window.resetsAt
-      ? `Resets ${new Date(window.resetsAt).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}`
-      : undefined
+  const { used, percent, tone, help, left } = usageOf(window)
 
   return (
     <div className="usage">
@@ -169,50 +160,11 @@ function UsageRow({ title, window }: { title: string; window: Window }) {
         <span>{title}</span>
         <span className="spacer" />
         <span className={window.resetPassed ? 'faint' : 'muted'} title={help}>
-          {reset}
+          {window.resetPassed ? 'Reset · waiting for data' : left && `resets in ${left}`}
         </span>
-        <span className={`percent ${tone ?? ''}`}>{window.resetPassed ? '—' : `${Math.round(window.used)}%`}</span>
+        <span className={`percent ${tone}`}>{percent}</span>
       </div>
-      <div
-        className={`bar ${tone ?? ''}`}
-        role="progressbar"
-        aria-label={title}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(used)}
-      >
-        <div style={{ width: `${used}%` }} />
-      </div>
-    </div>
-  )
-}
-
-function Activity({ account }: { account: Account }) {
-  const { today, week, lastActive } = account.activity
-  if (week.sessions > 0) {
-    return (
-      <div className="activity" title="Cost is the API-equivalent estimate Claude Code reports, not a charge on a subscription plan.">
-        {today.sessions > 0 && <TotalsLine title="Today" totals={today} />}
-        {week.sessions > today.sessions && <TotalsLine title="7 days" totals={week} />}
-      </div>
-    )
-  }
-  return lastActive ? <p className="muted">Last active {ago(lastActive)}</p> : null
-}
-
-function TotalsLine({ title, totals }: { title: string; totals: Totals }) {
-  const parts = [
-    plural(totals.sessions, 'session'),
-    `${tokens(totals.inputTokens + totals.outputTokens)} tokens`,
-    `≈${cost(totals.costUsd)}`,
-  ]
-  if (totals.linesAdded > 0 || totals.linesRemoved > 0) {
-    parts.push(`+${totals.linesAdded}/−${totals.linesRemoved}`)
-  }
-  return (
-    <div className="totals">
-      <span className="muted totals-title">{title}</span>
-      <span>{parts.join(' · ')}</span>
+      <UsageBar title={title} used={used} tone={tone} />
     </div>
   )
 }

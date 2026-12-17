@@ -8,6 +8,8 @@ import type { Sheet } from './Sheet'
 
 const NOTICE_MS = 3_000
 
+export type Klauds = ReturnType<typeof useKlauds>
+
 /** What both windows share: the last snapshot, kept up to date, and the actions on it. */
 export function useKlauds() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)

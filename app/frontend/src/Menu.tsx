@@ -31,7 +31,8 @@ export function Menu({ label, title, items, className }: { label: ReactNode; tit
     }
   }, [open])
 
-  // Fixed, so the scrolling cards do not clip it: below the button, or as high as needed to fit the window.
+  // Fixed, so the scrolling cards do not clip it: below the button, above it when there is no
+  // room, or as high as needed to fit the window.
   useLayoutEffect(() => {
     const el = list.current
     const button = trigger.current
@@ -40,7 +41,10 @@ export function Menu({ label, title, items, className }: { label: ReactNode; tit
     const { width, height } = el.getBoundingClientRect()
     const left = className === 'chevron' ? anchor.left : anchor.right - width
     el.style.left = `${Math.max(EDGE, Math.min(left, window.innerWidth - width - EDGE))}px`
-    el.style.top = `${Math.max(EDGE, Math.min(anchor.bottom + 2, window.innerHeight - height - EDGE))}px`
+    const lowest = window.innerHeight - height - EDGE
+    const above = anchor.top - height - 2
+    const top = anchor.bottom + 2 > lowest && above >= EDGE ? above : Math.min(anchor.bottom + 2, lowest)
+    el.style.top = `${Math.max(EDGE, top)}px`
     el.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
   }, [open, className])
 

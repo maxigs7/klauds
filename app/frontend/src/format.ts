@@ -32,6 +32,13 @@ export function ago(iso: string, now: Date = new Date()): string {
   return relative.format(Math.round(seconds / 86_400), 'day')
 }
 
+const STALE_MS = 3_600_000
+
+/** Whether plan limits seen at `iso` are old enough to say so. */
+export function stale(iso: string, now: Date = new Date()): boolean {
+  return now.getTime() - Date.parse(iso) >= STALE_MS
+}
+
 export function tokens(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`
   if (count >= 1_000) return `${Math.floor(count / 1_000)}k`

@@ -18,6 +18,23 @@ type Overview struct {
 	ConfigHome  string    `json:"configHome"`
 	Home        string    `json:"home"` // the user's home folder, shown as ~
 	Accounts    []Account `json:"accounts"`
+	// Retired are past logins that still have sessions in the last days; they count in Total.
+	Retired []Retired `json:"retired"`
+	Total   Total     `json:"total"`
+}
+
+// Retired is a login that is no longer an account: only its activity is known.
+type Retired struct {
+	Name     string   `json:"name"`
+	Activity Activity `json:"activity"`
+}
+
+// Total adds up every account and past login.
+type Total struct {
+	// Sessions are the open ones, of the accounts where that is known; nil when it is of none.
+	Sessions *int   `json:"sessions"`
+	Today    Totals `json:"today"`
+	Week     Totals `json:"week"`
 }
 
 // Account is one account card.
@@ -106,7 +123,7 @@ type UpdateInfo struct {
 
 // FromUsage converts the overview klauds builds into the panel's; home expands "~" in routes.
 func FromUsage(o usage.Overview, home string) Overview {
-	out := Overview{GeneratedAt: o.GeneratedAt, ConfigHome: o.ConfigHome, Home: home, Accounts: make([]Account, 0, len(o.Accounts))}
+	out := Overview{GeneratedAt: o.GeneratedAt, ConfigHome: o.ConfigHome, Home: home, Accounts: make([]Account, 0, len(o.Accounts)), Retired: []Retired{}}
 
 	for _, a := range o.Accounts {
 		acct := Account{
@@ -114,9 +131,7 @@ func FromUsage(o usage.Overview, home string) Overview {
 			Email: rawString(a.Email), Organization: rawString(a.Organization),
 			Sessions: a.Sessions, Routes: nonNil(a.Routes), RecentDirs: nonNil(a.RecentDirs),
 			SettingsOverride: a.SettingsOverride, SessionFolders: sessionFolders(a, home),
-			Activity: Activity{
-				Today: totals(a.Activity.Today), Week: totals(a.Activity.Week), LastActive: a.Activity.LastActive,
-			},
+			Activity: activity(a.Activity),
 		}
 
 		if l := a.Limits; l != nil {
@@ -124,9 +139,42 @@ func FromUsage(o usage.Overview, home string) Overview {
 		}
 
 		out.Accounts = append(out.Accounts, acct)
+		out.Total.add(acct.Activity)
+
+		if acct.Sessions != nil {
+			open := *acct.Sessions
+			if out.Total.Sessions != nil {
+				open += *out.Total.Sessions
+			}
+
+			out.Total.Sessions = &open
+		}
+	}
+
+	for _, r := range o.Retired {
+		if r.Activity.Week.Sessions == 0 {
+			continue
+		}
+
+		past := Retired{Name: r.Name, Activity: activity(r.Activity)}
+		out.Retired = append(out.Retired, past)
+		out.Total.add(past.Activity)
 	}
 
 	return out
+}
+
+func (t *Total) add(a Activity) {
+	t.Today = t.Today.plus(a.Today)
+	t.Week = t.Week.plus(a.Week)
+}
+
+func (t Totals) plus(o Totals) Totals {
+	return Totals{
+		Sessions: t.Sessions + o.Sessions, CostUSD: t.CostUSD + o.CostUSD,
+		InputTokens: t.InputTokens + o.InputTokens, OutputTokens: t.OutputTokens + o.OutputTokens,
+		LinesAdded: t.LinesAdded + o.LinesAdded, LinesRemoved: t.LinesRemoved + o.LinesRemoved,
+	}
 }
 
 // Peak is the highest usage in percent of limit (a Settings.UsageLimit) over every account, nil when none is known:
@@ -195,6 +243,10 @@ func window(w *usage.Window) *Window {
 	}
 
 	return &Window{Used: w.Used.F, ResetsAt: w.ResetsAt, ResetPassed: w.ResetPassed}
+}
+
+func activity(a usage.Activity) Activity {
+	return Activity{Today: totals(a.Today), Week: totals(a.Week), LastActive: a.LastActive}
 }
 
 func totals(t usage.Totals) Totals {
