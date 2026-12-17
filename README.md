@@ -169,10 +169,16 @@ klauds add personal            # registers ~/.klauds/personal
 klauds sync personal           # share skills, agents, CLAUDE.md, settings
 klauds login personal
 klauds pin personal ~/DEV/foo  # writes ~/DEV/foo/.klauds-account
+klauds unpin ~/DEV/foo         # removes it
+klauds route add client ~/DEV/client  # that folder and everything below it; route remove <path> drops it
+klauds route list              # routes, and the pins klauds knows about
 klauds default personal        # account for every other folder (the * route); no arg: show it
 klauds run client -p "…"       # one-off run under another account
 KLAUDS_ACCOUNT=personal claude      # same, through routing
 ```
+
+`klauds route list` knows the folders pinned with `klauds pin` or the app (recorded in `state/pins`). Pins made by hand,
+or before this record existed, are listed only when a session ran in or below them in the last 30 days.
 
 `touch ~/.config/klauds/debug` logs every routed launch to `route.log` (useful to confirm VS Code picks the right account).
 

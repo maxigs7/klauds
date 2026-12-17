@@ -424,7 +424,7 @@ func (s *Setup) addRoutes(names []string) error {
 			return err
 		}
 
-		if err := config.AppendLine(s.routesFile(), fmt.Sprintf("%-24s %s", s.tilde(path), acct), config.RoutesHeader); err != nil {
+		if err := config.SetRoute(s.o.Paths, s.tilde(path), acct); err != nil {
 			return err
 		}
 

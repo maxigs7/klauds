@@ -218,6 +218,22 @@ func TestRemoveAccount(t *testing.T) {
 	}
 }
 
+func TestRemoveQuotedRoute(t *testing.T) {
+	t.Parallel()
+
+	tr, s, out := lifecycle(t, nil, false)
+	write(t, filepath.Join(tr.work, ".claude.json"), `{}`)
+	write(t, filepath.Join(tr.home, "routes"), "\"~/my dir\" work\n*  me\n")
+
+	if err := s.Remove(t.Context(), accountsOf(tr), "work", RemoveOptions{RouteTo: "me", HasRouteTo: true}); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	if got, want := read(t, filepath.Join(tr.home, "routes")), "\"~/my dir\"               me\n*  me\n"; got != want {
+		t.Errorf("routes = %q, want %q", got, want)
+	}
+}
+
 func TestRemoveKeepsOwner(t *testing.T) {
 	t.Parallel()
 

@@ -65,37 +65,109 @@ func DefaultRoute(p Paths) (string, error) {
 
 // SetDefaultRoute replaces the first "*" line of the routes file, or appends one (port of set_default_route).
 func SetDefaultRoute(p Paths, account string) error {
-	line := fmt.Sprintf("%-24s %s", "*", account)
+	return setRoute(p, "*", account, func(prefix string) bool { return prefix == "*" })
+}
 
+// SetRoute replaces the first line of the routes file for the folder prefix ("~" allowed), or appends one.
+func SetRoute(p Paths, prefix, account string) error {
+	if strings.ContainsAny(prefix, "\"\r\n") {
+		return fmt.Errorf("the routes file cannot hold %q", prefix)
+	}
+
+	return setRoute(p, prefix, account, sameFolder(p, prefix))
+}
+
+// RemoveRoute drops every line of the routes file for the folder prefix and returns the accounts they named.
+func RemoveRoute(p Paths, prefix string) ([]string, error) {
 	b, err := os.ReadFile(p.Routes())
 	if errors.Is(err, fs.ErrNotExist) {
-		if err := os.MkdirAll(p.Home, 0o700); err != nil {
-			return err
-		}
-
-		return appendLine(p.Routes(), line, RoutesHeader)
+		return nil, nil
 	}
 
 	if err != nil {
+		return nil, err
+	}
+
+	var (
+		accounts []string
+		keep     strings.Builder
+	)
+
+	same := sameFolder(p, prefix)
+
+	for line := range strings.Lines(string(b)) {
+		if f := routeFields(line); len(f) >= 2 && same(f[0]) {
+			accounts = append(accounts, f[1])
+
+			continue
+		}
+
+		keep.WriteString(line)
+	}
+
+	if len(accounts) == 0 {
+		return nil, nil
+	}
+
+	return accounts, writeAtomic(p.Routes(), []byte(keep.String()))
+}
+
+// RouteLine is a line of the routes file; a prefix with spaces is quoted, as Fields reads it.
+func RouteLine(prefix, account string) string {
+	if strings.ContainsAny(prefix, " \t") {
+		prefix = `"` + prefix + `"`
+	}
+
+	return fmt.Sprintf("%-24s %s", prefix, account)
+}
+
+func setRoute(p Paths, prefix, account string, same func(prefix string) bool) error {
+	line := RouteLine(prefix, account)
+
+	b, err := os.ReadFile(p.Routes())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 
 	lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
-	replaced := false
-
 	for i, l := range lines {
-		if f := strings.Fields(l); len(f) > 0 && f[0] == "*" {
-			lines[i], replaced = line, true
+		if f := routeFields(l); len(f) > 0 && same(f[0]) {
+			lines[i] = line
 
-			break
+			return writeAtomic(p.Routes(), []byte(strings.Join(lines, "\n")+"\n"))
 		}
 	}
 
-	if !replaced {
-		lines = append(lines, line)
+	if err := os.MkdirAll(p.Home, 0o700); err != nil {
+		return err
 	}
 
-	return writeAtomic(p.Routes(), []byte(strings.Join(lines, "\n")+"\n"))
+	return appendLine(p.Routes(), line, RoutesHeader)
+}
+
+// routeFields are the fields of a line, none for a comment.
+func routeFields(line string) []string {
+	f := Fields(line)
+	if len(f) > 0 && strings.HasPrefix(f[0], "#") {
+		return nil
+	}
+
+	return f
+}
+
+// sameFolder matches the prefixes that are the folder prefix, however they are written; never "*".
+func sameFolder(p Paths, prefix string) func(string) bool {
+	want := pathutil.Canon(prefix, p.UserHome)
+
+	return func(other string) bool {
+		if other == "*" {
+			return false
+		}
+
+		got := pathutil.Canon(other, p.UserHome)
+
+		return pathutil.Under(got, want) && pathutil.Under(want, got)
+	}
 }
 
 // AppendLine adds line to a klauds config file, starting a new file with header (AccountsHeader, RoutesHeader).

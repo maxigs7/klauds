@@ -2,7 +2,6 @@ package hubsync
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,7 +23,7 @@ func routeHits(lines []string, name string) [][]string {
 	var hits [][]string
 
 	for _, l := range lines {
-		f := strings.Fields(l)
+		f := config.Fields(l)
 		if len(f) >= 2 && !strings.HasPrefix(l, "#") && f[1] == name {
 			hits = append(hits, f)
 		}
@@ -169,7 +168,7 @@ func (s *Syncer) reroute(name, routesPath string, hits [][]string, o RemoveOptio
 			return "", false
 		}
 
-		return fmt.Sprintf("%-24s %s\n", f[0], o.RouteTo), true
+		return config.RouteLine(f[0], o.RouteTo) + "\n", true
 	})
 }
 

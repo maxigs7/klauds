@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -405,6 +406,69 @@ func TestPin(t *testing.T) {
 
 	if _, err := f.run(t, "pin"); err == nil || err.Error() != "account name required" {
 		t.Errorf("no account: %v", err)
+	}
+}
+
+func TestUnpin(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+
+	if _, err := f.run(t, "pin", "me"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := f.run(t, "unpin"); err != nil || got != "unpinned "+f.project+" (was me)\nnow runs as client (route)\n" {
+		t.Errorf("unpin = %q, %v", got, err)
+	}
+
+	if _, err := f.run(t, "unpin"); exitCode(err) != 1 {
+		t.Errorf("unpin twice: %v", err)
+	}
+}
+
+func TestRoute(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	foo := filepath.Join(f.user, "foo")
+
+	if got, err := f.run(t, "route", "add", "me", foo); err != nil || got != "routed "+foo+" -> me\nnote: the folder does not exist yet\n" {
+		t.Errorf("route add = %q, %v", got, err)
+	}
+
+	if _, err := f.run(t, "pin", "me"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := f.run(t, "route", "add", "work"); err != nil || !strings.Contains(got, "note: it still runs as me (marker ") {
+		t.Errorf("route add under a pin = %q, %v", got, err)
+	}
+
+	tilde := func(elem ...string) string { return filepath.Join(append([]string{"~"}, elem...)...) }
+	want := fmt.Sprintf("route  %-40s  work\nroute  %-40s  work\nroute  %-40s  me\npin    %-40s  me\n",
+		tilde("DEV", "client"), "*", tilde("foo"), tilde("DEV", "client"))
+
+	if got, err := f.run(t, "route", "list"); err != nil || got != want {
+		t.Errorf("route list = %q, %v\nwant %q", got, err, want)
+	}
+
+	if got, err := f.run(t, "route", "remove", foo); err != nil || got != "removed the route of "+foo+"\nnow runs as work (route *)\n" {
+		t.Errorf("route remove = %q, %v", got, err)
+	}
+
+	if _, err := f.run(t, "route", "add", "ghost"); err == nil || !strings.Contains(err.Error(), "unknown account 'ghost'") {
+		t.Errorf("unknown account: %v", err)
+	}
+
+	if _, err := f.run(t, "route", "add"); err == nil || err.Error() != "account name required" {
+		t.Errorf("no account: %v", err)
+	}
+
+	for _, args := range [][]string{{"route"}, {"route", "bogus"}} {
+		if _, err := f.run(t, args...); exitCode(err) != 2 {
+			t.Errorf("%v: exit %d", args, exitCode(err))
+		}
 	}
 }
 

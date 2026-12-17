@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/maxigs7/klauds/internal/config"
 	"github.com/maxigs7/klauds/internal/fslink"
 )
 
@@ -132,7 +133,7 @@ func editLines(path string, edit func(line string, fields []string) (string, boo
 			continue
 		}
 
-		if l, keep := edit(line, strings.Fields(line)); keep {
+		if l, keep := edit(line, config.Fields(line)); keep {
 			out.WriteString(l)
 		}
 	}
