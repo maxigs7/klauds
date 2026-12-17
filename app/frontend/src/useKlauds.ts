@@ -63,7 +63,7 @@ export function useKlauds() {
         started.current.add(key)
         call()
           .then((report) => {
-            if (report.ok && done) flash(key, done)
+            if (report.ok && done) flash(key, done === true ? report.text : done)
             else if (report.text) setSheet({ kind: 'report', report })
           })
           .catch((error: unknown) => setSheet({ kind: 'report', report: { title: 'Failed', ok: false, text: errorText(error) } }))

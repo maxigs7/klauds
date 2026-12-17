@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1, U2 and U3 done; U4 CLI and core done, its view next. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1 to U4 done. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -165,6 +165,16 @@ As built (CLI and core):
   sessions of the last 30 days. `core.Which` answers "Which account runs here?", `KLAUDS_ACCOUNT` aside.
 - `route add` replaces the folder's route and says when a pin still wins. The `*` route stays with `klauds default`.
 - Folders with spaces are quoted in `routes`. `remove` and `setup` did not read those quotes; now they do.
+
+As built (view):
+- Folders is above Settings in the sidebar, and behind Manage Folders in an account's view, which now lists its pins.
+- Pins come first, as they win. A route that a pin makes useless says so, and an account that is gone is marked: claude
+  does not start in those folders.
+- Unpin and Remove do not ask: both can be undone. The notice says which account runs there now. Pin a Folder… and
+  Add Route… pick the account, then the folder.
+- The answer to "Which account runs here?" stays and is asked again after each change.
+- The default account (`*`) is shown but not changed here: Make Default comes with U5.
+- Checked in Chrome with mock data, then by hand in the running app on macOS. Not checked yet: Windows and Linux.
 
 ### U5. Accounts
 Add Account… (name, then sync, then sign in through the terminal), Make Default, Remove Account… (shows the dry run, asks
