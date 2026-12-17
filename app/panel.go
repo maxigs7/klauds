@@ -26,7 +26,11 @@ type Panel struct {
 	managed string // the installers' folder, where the bundled CLI is installed
 	app     *application.App
 	window  *application.WebviewWindow
+	main    mainWindow
 	icon    *application.SystemTray
+
+	running    tray.Running
+	publishing sync.Mutex // keeps the snapshot events in order
 
 	settingsFile string
 	reset        chan struct{} // restarts the refresh timer after a settings change
@@ -47,11 +51,12 @@ func (p *Panel) Snapshot() tray.Snapshot {
 	snap := p.last
 	snap.Update = p.update
 	snap.CLI = tray.CLIState(p.bundled, p.managed, p.cli)
+	snap.Busy = p.running.Keys()
 
 	return snap
 }
 
-// Refresh builds the overview now and returns it; it is also sent to the panel as the snapshot event.
+// Refresh builds the overview now and returns it; it is also sent to the windows as the snapshot event.
 func (p *Panel) Refresh() tray.Snapshot {
 	p.refresh()
 
@@ -147,8 +152,29 @@ func (p *Panel) refresh() {
 	p.publish()
 }
 
-// publish sends the last snapshot, with the last release check, to the panel.
-func (p *Panel) publish() { p.app.Event.Emit(snapshotEvent, p.Snapshot()) }
+// publish sends the last snapshot, with the last release check and the running actions, to the windows.
+func (p *Panel) publish() {
+	p.publishing.Lock()
+	defer p.publishing.Unlock()
+
+	p.app.Event.Emit(snapshotEvent, p.Snapshot())
+}
+
+// exclusive runs an action under key, shown as busy in every window, unless one is already running.
+func (p *Panel) exclusive(key, title string, run func() tray.Report) tray.Report {
+	if !p.running.Start(key) {
+		return tray.Report{Title: title, Text: "Another action is still running here. Try again when it finishes."}
+	}
+
+	p.publish()
+
+	defer func() {
+		p.running.Finish(key)
+		p.publish()
+	}()
+
+	return run()
+}
 
 func (p *Panel) setIcon() {
 	p.mu.Lock()

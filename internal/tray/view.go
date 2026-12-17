@@ -81,6 +81,8 @@ type Snapshot struct {
 	Update *UpdateInfo `json:"update"`
 	// CLI is the bundled klauds against the installed one: CLIReady, CLIMissing or CLIOutdated.
 	CLI string `json:"cli"`
+	// Busy are the keys of the actions in progress, so every window shows them.
+	Busy []string `json:"busy"`
 }
 
 // FailedSnapshot is the snapshot after a refresh that failed with message: it keeps the last good overview, unless

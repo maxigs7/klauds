@@ -1,5 +1,5 @@
-// Command klauds-app is the Klauds tray app (docs/plans/app.md): a tray icon filled by the plan usage and a panel
-// with one card per account, read in process from internal/core.
+// Command klauds-app is the Klauds tray app (docs/plans/app.md): a tray icon filled by the plan usage, a panel
+// with one card per account and a main window, read in process from internal/core.
 package main
 
 import (
@@ -72,6 +72,7 @@ func newPanel() *Panel {
 		bundled:      tray.BundledCLI(runtime.GOOS, exe),
 		managed:      tray.ManagedDir(runtime.GOOS, home, os.Getenv("LOCALAPPDATA"), os.Getenv("XDG_DATA_HOME")),
 		settingsFile: tray.SettingsFile(configDir), reset: make(chan struct{}, 1),
+		main: mainWindow{file: tray.WindowFile(configDir)},
 	}
 	p.loadSettings()
 
@@ -116,9 +117,11 @@ func main() {
 	window.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { go panel.refresh() })
 
 	panel.app, panel.window, panel.icon = app, window, icon
+	panel.setAppMenu()
 
 	menu := app.NewMenu()
 	menu.Add("Show Klauds").OnClick(func(*application.Context) { panel.show() })
+	menu.Add("Settings…").OnClick(func(*application.Context) { panel.OpenWindow() })
 	menu.Add("Refresh").OnClick(func(*application.Context) { go panel.refresh() })
 	menu.Add("Open Config Folder").OnClick(func(*application.Context) { _ = panel.OpenConfigFolder() })
 	menu.AddSeparator()

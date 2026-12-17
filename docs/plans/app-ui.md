@@ -1,6 +1,6 @@
 # Klauds app: lighter panel and main window — plan
 
-Status: U1 done; next is U2. Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
+Status: U1 done; U2 in progress (window and Settings built, Overview and the lighter panel next). Follows [app.md](app.md), "After 1.0.0". UX rules: `.claude/skills/wails-tray-ux`.
 
 ## Goal
 
@@ -107,6 +107,21 @@ As built:
 ### U2. Window, Overview and Settings
 Window lifecycle on the three OSes, `MainApp`, the Overview table, settings moved. The panel gets the lighter card and
 footer (finding 11) here, since Today / 7 days need the window first.
+
+Two PRs: first the window and Settings, then the Overview and the lighter panel.
+
+As built (window and Settings):
+- `app/window.go`: the window is built when first opened, then hidden and shown. The sidebar has only Settings for now.
+  It opens from `⚙`, `Cmd/Ctrl+,` and Settings… in the tray menu.
+- Bounds go to `window.json`, next to `app.json`, once the window stays still. `tray.PlaceWindow` fits them to the
+  current screens, or centers the window when its screen is gone.
+- The Dock icon follows the window. The Dock calls are in `dock_darwin.go`: on Windows `services/dock` needs font
+  modules and does nothing for the icon.
+- macOS gets its own menu bar (Settings…, Close, Edit, Window) without Wails' Reload. A Dock click is handled here:
+  Wails' own handler would show every hidden window, the panel too.
+- No full screen on macOS: hiding a full-screen window may leave its empty space behind.
+- Running actions are in Go (`tray.Running`) and travel in `Snapshot.busy`; an action already running is refused.
+- Checked in Chrome with mock data, then by hand in the running app on macOS. Not checked yet: Windows and Linux.
 
 ### U3. Account detail
 `core.AccountDetail`: open and recent sessions (up to 30 days: older records are deleted). Actions: New Session in a

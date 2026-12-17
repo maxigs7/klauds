@@ -89,12 +89,15 @@ func LoadSettings(path string) (Settings, error) {
 }
 
 // SaveSettings writes s to path, replacing the file in one step.
-func SaveSettings(path string, s Settings) error {
+func SaveSettings(path string, s Settings) error { return writeJSON(path, s.Normalized()) }
+
+// writeJSON writes v to path, replacing the file in one step.
+func writeJSON(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
 
-	b, err := json.MarshalIndent(s.Normalized(), "", "  ")
+	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}

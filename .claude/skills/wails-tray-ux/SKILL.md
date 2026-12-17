@@ -19,10 +19,9 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 | Panel (380 px) | Glance and one-click actions, under about 10 s | No multi-step navigation, wide tables or horizontal scroll |
 | Sheet in the panel | Confirmations, short reports | One at a time; `Report` keeps the last 25 lines |
 | Terminal | Interactive CLI flows: `login`, `setup`, `run` | Do not rebuild these prompts in the UI |
-| Dedicated window | History, logs, editors, multi-pane or keyboard-heavy work | None exists today; justify the first one |
+| Main window (900 × 620, min 720 × 480) | Settings, and what needs room: tables, history, multi-pane work | One window with a sidebar, opened on request, never at start |
 
-- Settings live in the panel and save on each change. Move them to a window only when they need sections or
-  no longer fit without scrolling.
+- Settings live only in the main window and save on each change. The panel's `⚙` opens it.
 - A card shows identity, limits and the primary action (New Session). Everything else goes in its `⋯` menu.
   The cards already feel crowded: adding a line means removing or merging one.
 
@@ -36,8 +35,8 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
     reopen the panel.
   - On Linux with focus-follows-mouse window managers Wails disables hide-on-blur, so Esc and the tray toggle must
     be enough to close it.
-- Esc closes the innermost layer first: menu, then sheet or settings, then the panel. The frontend handles it
-  (`onEscape` in `App.tsx`, then `Panel.Hide`): do not bring back `HideOnEscape`, a window binding that skips the
+- Esc closes the innermost layer first: menu, then sheet, then the panel. The frontend handles it
+  (`onEscape` in `PanelApp.tsx`, then `Panel.Hide`): do not bring back `HideOnEscape`, a window binding that skips the
   layers. Add each new layer there and test it in the real app.
 - Work continues when the panel hides. Reopening shows the running or finished state, never a blank reset.
 - Height follows the content through `FitHeight`. Measure the element that carries the padding.
@@ -46,11 +45,12 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 - Position through the `SystemTray` (`AttachWindow`, `ShowWindow`), never with hand-computed coordinates. Check a
   second monitor, mixed DPI, a Windows icon in the overflow flyout and a taskbar that is not at the bottom.
 
-### If a dedicated window is added
+### Main window (`app/window.go`)
 
-- One instance: keep the reference, then `Show().Focus()`.
+- One instance, built when first opened: `OpenWindow` shows and focuses it. Closing hides it and keeps its state; Esc
+  only closes a sheet.
 - macOS: the app is an accessory (`ActivationPolicyAccessory`, `LSUIElement`). Show the Dock icon only while the
-  window is open, with the `pkg/services/dock` service (`ShowAppIcon` / `HideAppIcon`).
+  window is open (`showDockIcon` / `hideDockIcon`). They wait for the main thread: call them from a goroutine.
 - Windows and Linux: do not set `HiddenOnTaskbar` on it. Wails quits there when the last window is *closed*: keep the
   hidden panel alive or set `DisableQuitOnLastWindowClosed`. On macOS
   `ApplicationShouldTerminateAfterLastWindowClosed` is already false by default.
@@ -69,7 +69,8 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 - Never animate the icon for routine refreshes.
 - Left click toggles the panel; right click opens the native menu. Some Linux hosts only open the menu, so **Show
   Klauds** stays its first item, and no essential action may depend on the left click.
-- Keep the menu short: Show, Refresh, Open Config Folder, Quit. Call `menu.Update()` after changing items at runtime.
+- Keep the menu short: Show, Settings…, Refresh, Open Config Folder, Quit. Call `menu.Update()` after changing items at
+  runtime.
 
 ## 4. Data and feedback
 
@@ -80,7 +81,8 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 - Design every state: loading, CLI missing or outdated, no accounts, signed out, no limits yet, stale, error, and
   many accounts with long names.
 - Unknown is not zero. Say "No limits yet" or "—", and show how old the data is ("Limits seen 2 hours ago").
-- Every action answers within 100 ms: disable its control and show it as busy (`actions.report` with a key). Block
+- Every action answers within 100 ms: disable its control and show it as busy (`actions.report` with a key, and
+  `Panel.exclusive` with the same key in Go, so both windows show it). Block
   only that account, not the whole panel.
 - Success is a short inline notice. Failure is a sheet that stays until dismissed.
 - Errors: first line says what failed and what to do next, with a button when there is one (Retry, Sign In, Run
@@ -100,7 +102,7 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 ## 6. Keyboard and accessibility
 
 - Shortcuts use `Cmd` on macOS and `Ctrl` elsewhere, written as the OS does (`⌘R`, `Ctrl+R`) in the `title`.
-  Taken: `1-9` new session, `R` refresh, `,` settings, `Q` quit. `Esc` is the panel's.
+  Taken: `1-9` new session, `R` refresh, `,` settings window, `Q` quit, `W` close the window. `Esc` is the panel's.
 - A global hotkey must be off by default and configurable.
 - Everything works without a mouse: visible `:focus-visible`, logical tab order, focus moves into a sheet when it opens
   and back to its trigger when it closes. Menus with `role="menu"` need arrow keys, Home and End.

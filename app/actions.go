@@ -65,6 +65,10 @@ func (p *Panel) RunSetup() error { return p.terminal(p.home, "setup") }
 func (p *Panel) LoginStatus(account string) tray.Report {
 	title := account + " login"
 
+	return p.exclusive(account, title, func() tray.Report { return p.loginStatus(account, title) })
+}
+
+func (p *Panel) loginStatus(account, title string) tray.Report {
 	out, err := p.runClaude(account, "auth", "status")
 
 	return tray.NewLoginReport(title, out, err, time.Now())
@@ -72,19 +76,29 @@ func (p *Panel) LoginStatus(account string) tray.Report {
 
 // SignOut is `claude auth logout` under account; the panel asks first.
 func (p *Panel) SignOut(account string) tray.Report {
+	title := "Sign out " + account
+
+	return p.exclusive(account, title, func() tray.Report { return p.signOut(account, title) })
+}
+
+func (p *Panel) signOut(account, title string) tray.Report {
 	out, err := p.runClaude(account, "auth", "logout")
 	go p.refresh()
 
-	return tray.NewReport("Sign out "+account, out, err)
+	return tray.NewReport(title, out, err)
 }
 
 // Sync copies the shared config into account, or into every account when account is "".
 func (p *Panel) Sync(account string) tray.Report {
 	title := "Sync all accounts"
-	if account != "" {
+	if account != tray.KeyAllAccounts {
 		title = "Sync " + account
 	}
 
+	return p.exclusive(account, title, func() tray.Report { return p.sync(account, title) })
+}
+
+func (p *Panel) sync(account, title string) tray.Report {
 	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout)
 	defer cancel()
 
@@ -100,6 +114,10 @@ func (p *Panel) Sync(account string) tray.Report {
 func (p *Panel) PinFolder(account string) tray.Report {
 	title := "Pin a folder to " + account
 
+	return p.exclusive(account, title, func() tray.Report { return p.pinFolder(account, title) })
+}
+
+func (p *Panel) pinFolder(account, title string) tray.Report {
 	dir, err := p.chooseFolder(title, "Claude sessions in this folder will run as "+account+".", "Pin")
 	if err != nil || dir == "" {
 		return tray.Report{Title: title, OK: true}
