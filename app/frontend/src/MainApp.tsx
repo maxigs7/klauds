@@ -3,6 +3,7 @@ import { Events, Window } from '@wailsio/runtime'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
 import { AccountView } from './AccountView'
 import { plural } from './format'
+import { FoldersView } from './FoldersView'
 import { OverviewView } from './OverviewView'
 import { shortcutKey } from './platform'
 import { SettingsView } from './SettingsView'
@@ -82,13 +83,16 @@ export function MainApp({ initial }: { initial: View }) {
             ),
           )}
           <span className="spacer" />
+          {link('folders', 'Folders')}
           {link('settings', 'Settings')}
         </nav>
         <main className="view" key={view}>
           {view === 'settings' ? (
             <SettingsView snapshot={snapshot} actions={actions} selfUpdates={selfUpdates} installCLI={installCLI} />
+          ) : view === 'folders' ? (
+            <FoldersView klauds={klauds} />
           ) : account ? (
-            <AccountView account={account} klauds={klauds} />
+            <AccountView account={account} klauds={klauds} onFolders={() => setView('folders')} />
           ) : (
             <OverviewView klauds={klauds} onAccount={(name) => setView(accountView(name))} />
           )}

@@ -246,7 +246,11 @@ limit or the highest of both. The panel has one card per account with:
 7-day activity (tokens, sessions), with totals. Past logins that still have sessions are listed too.
 
 Each account has its own view, from the sidebar, its Overview row or **Show Details**: limits and activity, the open
-sessions with folder and status, the sessions of the last 30 days with model and tokens, and its routes.
+sessions with folder and status, the sessions of the last 30 days with model and tokens, and its routes and pins.
+
+**Folders** lists every pin and route with its account, and answers "Which account runs here?" for a folder you pick. It
+pins and unpins folders, adds and removes routes, and marks the ones that name an account that no longer exists. Pins are
+found as in `klauds route list`.
 
 Settings (gear, in the main window): terminal, refresh interval, the percentage next to the icon (macOS), launch at
 login and the check for new releases (at start and every 12 hours). **Update** in the panel runs `klauds update`; a deb

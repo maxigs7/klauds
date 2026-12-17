@@ -773,6 +773,41 @@ input:focus-visible {
   text-align: right;
 }
 
+.col-account {
+  width: 150px;
+}
+
+.col-action {
+  width: 72px;
+}
+
+.sessions-table td:has(> button) {
+  text-align: right;
+}
+
+/* On the line of the folder. */
+.sessions-table td > button {
+  margin: -3px 0;
+}
+
+.unknown {
+  color: var(--high-text);
+  font-size: 12px;
+}
+
+/* Keeps its line, so the tables do not move when it comes and goes. */
+.folders-notice {
+  min-height: 18px;
+}
+
+.which .setting-text {
+  gap: 4px;
+}
+
+.which .setting-line > button {
+  flex: none;
+}
+
 .routes {
   margin: 0;
   padding: 0;

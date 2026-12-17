@@ -11,6 +11,7 @@ const (
 	KeyAllAccounts = ""
 	KeyUpdate      = ":update"
 	KeyInstallCLI  = ":install-cli"
+	KeyFolders     = ":folders"
 )
 
 // Running is the actions in progress, one per key, whichever window started them.

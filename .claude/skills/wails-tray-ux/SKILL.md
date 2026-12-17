@@ -98,7 +98,7 @@ github.com/wailsapp/wails/v3`), not from memory: v2 names and examples do not ap
 - Confirm in a sheet that names the account and the effect. The button is the verb ("Sign Out"), and Cancel has the
   initial focus.
 - When the CLI has a `--dry-run` (e.g. `klauds remove`), show its result before asking.
-- Do not confirm actions that are reversible or harmless.
+- Do not confirm actions that are reversible or harmless (Unpin, Remove route): say what changed in the notice.
 - Emails, organizations and paths are personal data: keep them out of the tray label, tooltip and notifications. Use
   the account name.
 

@@ -1,12 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import type { Account, AccountDetail, OpenSession, RecentSession, Totals, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
+import { useState, type ReactNode } from 'react'
+import type { Account, OpenSession, RecentSession, Totals, Window } from '../bindings/github.com/maxigs7/klauds/internal/tray/models'
 import { Panel } from '../bindings/github.com/maxigs7/klauds/app'
 import { DefaultBadge, identityOf, menuItems, NewSession } from './AccountActions'
-import { ago, errorText, plural, stale, tilde, tokens } from './format'
+import { ago, plural, stale, tilde, tokens } from './format'
 import { UsageBar, usageOf } from './Limits'
 import { Menu } from './Menu'
 import { Notices } from './Notices'
 import type { Klauds } from './useKlauds'
+import { useLoaded } from './useLoaded'
 
 /** Recent sessions shown before asking for all of them. */
 const FIRST = 10
@@ -14,12 +15,15 @@ const FIRST = 10
 const STATUS: Readonly<Record<string, string>> = { busy: 'Working', waiting: 'Waiting for you', idle: 'Idle' }
 
 /** One account: its login, limits, activity and sessions, with every action on it. */
-export function AccountView({ account, klauds }: { account: Account; klauds: Klauds }) {
+export function AccountView({ account, klauds, onFolders }: { account: Account; klauds: Klauds; onFolders: () => void }) {
   const { snapshot, actions } = klauds
   const { name, limits, activity } = account
   const routes = account.routes ?? []
   const home = snapshot?.overview?.home ?? ''
-  const { detail, error, retry } = useDetail(name, snapshot?.overview?.generatedAt)
+  const generatedAt = snapshot?.overview?.generatedAt
+  const { data: detail, error, retry } = useLoaded(() => Panel.AccountDetail(name), [name, generatedAt])
+  const folders = useLoaded(() => Panel.Folders(), [generatedAt])
+  const pins = (folders.data?.pins ?? []).filter((pin) => pin.account === name)
   const open = detail?.open ?? []
   const identity = identityOf(account)
   const notice = actions.notice(name)
@@ -79,8 +83,8 @@ export function AccountView({ account, klauds }: { account: Account; klauds: Kla
       )}
 
       <Section title="Folders">
-        {routes.length === 0 ? (
-          <p className="muted">No routes lead to this account.</p>
+        {routes.length + pins.length === 0 ? (
+          <p className="muted">No routes or pins lead to this account.</p>
         ) : (
           <ul className="routes">
             {routes.map((route) => (
@@ -88,40 +92,23 @@ export function AccountView({ account, klauds }: { account: Account; klauds: Kla
                 {route === '*' ? 'Everywhere no other route matches' : tilde(route, home)}
               </li>
             ))}
+            {pins.map(({ dir }) => (
+              <li key={`pin ${dir}`} title={dir}>
+                {tilde(dir, home)} <span className="faint">pinned</span>
+              </li>
+            ))}
           </ul>
         )}
-        <p className="faint">Pinned folders are not listed here.</p>
+        {folders.error && <p className="faint">Could not read the pins: {folders.error}</p>}
+        <button className="secondary" onClick={onFolders}>
+          Manage Folders
+        </button>
       </Section>
     </div>
   )
 }
 
-/** The account's sessions, read again after each refresh; the last ones stay until the new ones come. */
-function useDetail(name: string, generatedAt: string | undefined) {
-  const [detail, setDetail] = useState<AccountDetail | null>(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let current = true
-    Panel.AccountDetail(name)
-      .then((d) => {
-        if (!current) return
-        setDetail(d)
-        setError('')
-      })
-      .catch((e: unknown) => {
-        if (current) setError(errorText(e))
-      })
-    return () => {
-      current = false
-    }
-  }, [name, generatedAt, attempt])
-
-  return { detail, error, retry: () => setAttempt((n) => n + 1) }
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="section" aria-label={title}>
       <h2>{title}</h2>
@@ -248,7 +235,7 @@ function RecentSessions({ sessions, home }: { sessions: RecentSession[]; home: s
 }
 
 /** A folder, cut at its start when it is long: the end tells folders apart. */
-function FolderCell({ dir, home, note }: { dir: string; home: string; note?: string }) {
+export function FolderCell({ dir, home, note }: { dir: string; home: string; note?: string }) {
   return (
     <th scope="row" title={dir}>
       <div className="folder">
