@@ -1,26 +1,18 @@
 name: go-lint
 
 on:
-  push:
-    branches: [main, "plan/**"]
-    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
-  pull_request:
-    paths: ["**.go", go.mod, go.sum, .golangci.yml, .goreleaser.yml, Makefile, .github/workflows/go-*.yml]
+  workflow_call: # from ci.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Linux deps of the tray app (GTK4, WebKitGTK 6.0; app/ builds with CGO)
@@ -31,11 +23,11 @@ jobs:
       - run: go vet -tags integration ./...
       - name: go vet (windows)
         run: GOOS=windows go vet -tags integration ./...
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.16
       - name: golangci-lint (windows)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         env:
           GOOS: windows
         with:

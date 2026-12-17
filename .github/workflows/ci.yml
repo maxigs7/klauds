@@ -1,0 +1,80 @@
+# Entry point of CI: runs the workflows the changed files need. The `ci` job sums them up and is the only check that
+# the ruleset of main requires (a workflow skipped by a `paths` filter would leave its required check pending forever).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.filter.outputs.go }}
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1 is the base: of the PR's merge commit, or of the squashed commit on main
+      - id: filter
+        env:
+          GO: '\.go$|^go\.(mod|sum)$|^\.golangci\.yml$|^\.goreleaser\.yml$|^Makefile$|^scripts/|^\.github/workflows/(ci|go-.*)\.yml$'
+          APP: '^app/|^internal/|^go\.(mod|sum)$|^VERSION$|^scripts/(install\.ps1|release-app\.sh|test-app-windows\..*)$|^\.github/workflows/(ci|app)\.yml$'
+        run: |
+          files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          echo "$files"
+          matches() { if grep -qE "$1" <<< "$files"; then echo true; else echo false; fi; }
+          {
+            echo "go=$(matches "$GO")"
+            echo "app=$(matches "$APP")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    uses: ./.github/workflows/go-lint.yml
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    uses: ./.github/workflows/go-test.yml
+
+  security:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    uses: ./.github/workflows/go-security.yml
+
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    uses: ./.github/workflows/app.yml
+
+  ci:
+    needs: [changes, dependency-review, lint, test, security, app]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null
